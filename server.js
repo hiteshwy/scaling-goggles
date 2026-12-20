@@ -125,6 +125,7 @@ export function startServer(options = {}) {
       res.end(JSON.stringify({
         ok: true, rooms: rooms.size, players, uptime: Math.round(process.uptime()),
         tickMs: stats.ticks ? +(stats.tickMsSum / stats.ticks).toFixed(3) : 0, tickMsMax: +stats.tickMsMax.toFixed(3),
+        ticks: stats.ticks, snapBytes: stats.snapCount ? Math.round(stats.snapBytesSum / stats.snapCount) : 0, snapBytesMax: stats.snapBytesMax,
       }));
       return;
     }
@@ -361,8 +362,10 @@ export function startServer(options = {}) {
     let guard = 0;
     while (now >= nextAt && guard < 5) {
       const t0 = performance.now();
+      let active = 0;
       rooms.forEach((room) => {
         try {
+          if (room.state === 'match') active++;
           room.tick();
         } catch (err) {
           stats.errors++;
@@ -371,9 +374,11 @@ export function startServer(options = {}) {
         }
       });
       const dur = performance.now() - t0;
-      stats.ticks++;
-      stats.tickMsSum += dur;
-      if (dur > stats.tickMsMax) stats.tickMsMax = dur;
+      if (active > 0) {
+        stats.ticks++;
+        stats.tickMsSum += dur;
+        if (dur > stats.tickMsMax) stats.tickMsMax = dur;
+      }
       nextAt += tickMs;
       guard++;
     }

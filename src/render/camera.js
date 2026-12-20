@@ -48,7 +48,9 @@ export function createCameraController({ gfx, settings }) {
      * Position the camera on the entity. (px,py,pz) is the interpolated feet position.
      * Returns nothing; read camera.position / rotation afterwards.
      */
-    follow(dt, time, e, px, py, pz, yaw, pitch, rig, view) {
+    follow(frameDt, time, e, px, py, pz, yaw, pitch, rig, view) {
+      // Explicit-Euler springs below stay stable only for small steps.
+      const dt = frameDt > 1 / 45 ? 1 / 45 : frameDt;
       // Smooth only the vertical movement of ground-hugging steps (stairs / dais), never jumps or falls.
       const targetY = py + EYE_HEIGHT;
       if (!s.hasEye || !e.onGround) { s.eyeY = targetY; s.hasEye = true; } else {
