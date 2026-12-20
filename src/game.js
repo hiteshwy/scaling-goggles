@@ -69,6 +69,7 @@ export function createGame(d) {
   let drawModeV = 0;
   let rigShown = false;
   let fsRetry = false;
+  let needLook = false;
   const bots = new Map();
   const inputState = { mx: 0, mz: 0, jump: false, yaw: 0, pitch: 0 };
   const aimOrigin = { x: 0, y: 0, z: 0 };
@@ -320,6 +321,7 @@ export function createGame(d) {
     allowed = null;
     paused = false;
     netStepper.reset();
+    needLook = true;
     prev.ok = false;
     camCtl.reset();
     ui.showScreen('none');
@@ -350,13 +352,6 @@ export function createGame(d) {
 
   // ------------------------------------------------------------------ casting
 
-  function canCastLocal(e, spell) {
-    if (game.sim === 'offline') return game.world.canCast(game.localId, spell.id);
-    if (!e.alive) return { ok: false, reason: 'dead' };
-    if (e.mana < spell.manaCost) return { ok: false, reason: 'mana' };
-    if ((e.cooldowns[spell.id] || 0) > 0.05) return { ok: false, reason: 'cooldown' };
-    return { ok: true };
-  }
 
   function computeAim(e) {
     const yaw = input.state.yaw;
@@ -389,7 +384,7 @@ export function createGame(d) {
       ui.toast('That spell is not available here.', 'warn');
       return;
     }
-    const can = canCastLocal(e, spell);
+    const can = game.sim === 'offline' ? game.world.canCast(game.localId, spell.id) : { ok: true };
     if (!can.ok) {
       ui.hud.showRune(result.runeId, spell.name, true);
       if (can.reason === 'mana') ui.toast('Not enough mana', 'warn');
@@ -398,7 +393,7 @@ export function createGame(d) {
     }
     computeAim(e);
     let r;
-    if (game.sim === 'net') { game.net.castSpell(spell.id, aim); r = { ok: true }; } else r = game.world.castSpell(game.localId, spell.id, aim);
+    if (game.sim === 'net') r = game.net.castSpell(spell.id, aim); else r = game.world.castSpell(game.localId, spell.id, aim);
     if (!r.ok) {
       if (r.reason === 'mana') ui.toast('Not enough mana', 'warn');
       else if (r.reason === 'cooldown') ui.toast('Still recharging', 'warn');
@@ -450,8 +445,7 @@ export function createGame(d) {
   });
   sc.on('w:respawn', (p) => {
     if (p.id !== game.localId) return;
-    const e = localEntity();
-    if (e) input.setLook(e.yaw, 0);
+    needLook = true;
     camCtl.reset();
     prev.ok = false;
   });
@@ -580,6 +574,7 @@ export function createGame(d) {
 
     const view = game.view || EMPTY_VIEW;
     const e = game.sim !== 'none' ? localEntity() : null;
+    if (needLook && e) { needLook = false; input.setLook(e.yaw, 0); }
 
     // Camera + view model
     if (e) {
@@ -602,7 +597,8 @@ export function createGame(d) {
       rigState.drawX = (gesture.cursorX / window.innerWidth) * 2 - 1;
       rigState.drawY = (gesture.cursorY / window.innerHeight) * 2 - 1;
       setRig(e.alive);
-      rig.update(dt, clock, rigState);
+      // The rig's recoil spring is explicit Euler: keep its step below the stability limit on slow frames.
+      rig.update(dt > 1 / 30 ? 1 / 30 : dt, clock, rigState);
       camCtl.applyRigPush(rig);
       if (camCtl.rigPush > 0.002) rig.group.updateMatrixWorld(true);
     } else {
