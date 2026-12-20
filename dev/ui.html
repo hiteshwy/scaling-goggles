@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ui harness</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<style>
+  html, body { margin: 0; height: 100%; width: 100%; overflow: hidden; background: #141035; color: #f3e4c0; position: fixed; inset: 0;
+    touch-action: none; -webkit-user-select: none; user-select: none; }
+  /* Stand-in for the 3D scene: a slowly shifting twilight gradient with a moon. */
+  #fake { position: fixed; inset: 0; z-index: 0; background:
+    radial-gradient(circle at 78% 24%, #fff1c9 0 3.5%, rgba(255, 241, 201, .25) 6%, transparent 14%),
+    radial-gradient(ellipse at 50% 100%, #ff9e6b55, transparent 55%),
+    linear-gradient(180deg, #141035, #3a4a9c 70%, #5b3fa8); animation: drift 12s ease-in-out infinite alternate; }
+  #fake::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: 0; height: 34%; background: linear-gradient(180deg, #4a4468, #2b1f5c); clip-path: polygon(0 100%, 6% 40%, 22% 52%, 40% 14%, 58% 46%, 78% 30%, 100% 100%); }
+  @keyframes drift { from { filter: hue-rotate(0deg); } to { filter: hue-rotate(25deg); } }
+  #ui-root { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
+  #boot { position: fixed; inset: 0; z-index: 100; display: none; }
+</style>
+<link rel="stylesheet" href="../css/ui.css">
+</head>
+<body>
+<div id="fake"></div>
+<div id="ui-root"></div>
+<script type="module">
+import { bus } from '../src/core/bus.js';
+import { save } from '../src/core/save.js';
+import { createUI } from '../src/ui/index.js';
+import { SPELL_IDS } from '../src/shared/spells.js';
+
+const q = new URLSearchParams(location.search);
+const screen = q.get('screen') || 'menu';
+const ui = createUI({ root: document.getElementById('ui-root'), bus, save, settings: save.settings, touch: q.get('touch') === '1' });
+window.ui = ui;
+window.bus = bus;
+window.save = save;
+const log = [];
+for (const t of ['ui:start', 'ui:mp', 'ui:quit', 'ui:resume', 'ui:restart', 'ui:fullscreen', 'ui:skipTutorial', 'ui:training', 'ui:pauseRequest', 'ui:screen']) {
+  bus.on(t, (p) => log.push(t + ' ' + JSON.stringify(p)));
+}
+window.uiLog = log;
+
+if (q.get('lh') === '1') save.setSetting('leftHanded', true);
+if (q.get('new') === '0') save.setTutorialDone(true);
+if (q.get('spells') === 'all') ['icewall', 'lightning', 'blink', 'meteor'].forEach((id) => save.discover(id));
+if (q.get('reveal') === '1') ui.setRevealAll(true);
+
+const lobbyState = {
+  code: 'WXYZ', hostId: 'a', selfId: 'a', mode: q.get('teams') ? 'teams' : 'ffa', botFill: true, botDifficulty: 'medium',
+  players: [
+    { id: 'a', name: 'Apprentice', ready: false, team: 1, isBot: false, color: '#3f5bd8' },
+    { id: 'b', name: 'Thistle', ready: true, team: 2, isBot: false, color: '#d8503f' },
+    { id: 'c', name: 'Merrow', ready: true, team: 1, isBot: true, color: '#8a4fd8' },
+  ],
+};
+
+// --- HUD mocks -------------------------------------------------------------------------------------------
+const me = {
+  id: 'me', name: 'You', kind: 'wizard', color: '#3f5bd8', team: 0, pos: { x: 0, y: 0, z: 0 }, alive: true,
+  hp: 42, maxHp: 100, mana: 68, maxMana: 100,
+  cooldowns: { fireball: 0, heal: 4.8, shield: 0, icewall: 6.5, lightning: 0, blink: 1.2, meteor: 0 },
+  burnTime: 3, poisonTime: 4, slowTime: 2, shieldTime: 2.5, mirrorTime: 1.2, healTime: 1,
+};
+const bot1 = { id: 'bot1', name: 'Thistle', kind: 'wizard', color: '#d8503f', team: 0, pos: { x: 6, y: 0, z: -9 }, alive: true };
+const bot2 = { id: 'bot2', name: 'Merrow', kind: 'wizard', color: '#8a4fd8', team: 0, pos: { x: -7, y: 0, z: -4 }, alive: true };
+const view = { time: 0, localId: 'me', entities: new Map([['me', me], ['bot1', bot1], ['bot2', bot2]]) };
+const W = () => innerWidth;
+const H = () => innerHeight;
+let yaw = 0.3;
+
+function startHud(mode) {
+  ui.hud.show(mode);
+  ui.hud.setContext({
+    project(p, out) { out.x = W() / 2 + (p.x - 0) * 38; out.y = H() / 2 - (p.y - 1.5) * 40; out.visible = true; return out; },
+    getLocalId: () => 'me',
+    getYaw: () => yaw,
+  });
+  let last = performance.now();
+  const loop = (now) => {
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    view.time += dt;
+    for (const k in me.cooldowns) if (me.cooldowns[k] > 0) me.cooldowns[k] = Math.max(0, me.cooldowns[k] - dt);
+    ui.hud.update(dt, me, view);
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
+function scriptHud() {
+  const at = (ms, fn) => setTimeout(fn, ms);
+  ui.hud.setTimer(97);
+  bus.emit('m:roundEnd', { round: 1, winnerId: 'me', winnerTeam: null, scores: [{ id: 'me', name: 'You', wins: 1 }, { id: 'bot1', name: 'Thistle', wins: 0 }] });
+  ui.hud.showRune('circle', 'Fireball', true);
+  at(300, () => {
+    bus.emit('w:cast', { casterId: 'me', spellId: 'fireball' });
+    bus.emit('w:damage', { targetId: 'bot1', sourceId: 'me', spellId: 'fireball', amount: 20, absorbed: 0, pos: { x: 6, y: 1, z: -9 }, hpAfter: 80, kind: 'direct' });
+    bus.emit('w:damage', { targetId: 'bot2', sourceId: 'me', spellId: 'fireball', amount: 9, absorbed: 0, pos: { x: -7, y: 1, z: -4 }, hpAfter: 91, kind: 'direct' });
+    bus.emit('w:shieldHit', { targetId: 'bot1', kind: 'shield', amount: 14, pos: { x: 6, y: 1, z: -9 }, broken: false });
+    bus.emit('w:damage', { targetId: 'me', sourceId: 'bot1', spellId: 'fireball', amount: 18, absorbed: 0, pos: me.pos, hpAfter: 42, kind: 'direct' });
+    bus.emit('w:damage', { targetId: 'me', sourceId: 'bot2', spellId: 'fireball', amount: 12, absorbed: 0, pos: me.pos, hpAfter: 42, kind: 'direct' });
+    bus.emit('w:heal', { targetId: 'me', sourceId: 'me', amount: 12, hpAfter: 54 });
+  });
+  at(500, () => {
+    bus.emit('w:death', { targetId: 'bot2', killerId: 'me', spellId: 'fireball', pos: bot2.pos, ringOut: false });
+    bus.emit('w:death', { targetId: 'bot1', killerId: null, spellId: null, pos: bot1.pos, ringOut: true });
+    bus.emit('w:death', { targetId: 'me', killerId: 'bot1', spellId: 'meteor', pos: me.pos, ringOut: false });
+    ui.hud.announce('Round won!', 'Round 1', 60000);
+  });
+  at(700, () => { me.alive = true; });
+}
+
+const startOpts = {
+  menu: () => ui.showScreen('menu'),
+  botSetup: () => ui.showScreen('botSetup'),
+  mpMenu: () => {
+    ui.showScreen('mpMenu');
+    const s = q.get('status');
+    if (s) bus.emit('net:status', { state: s, message: s === 'error' ? 'Could not reach the multiplayer server.' : 'Ping 32 ms' });
+  },
+  lobby: () => ui.showScreen('lobby', lobbyState),
+  settings: () => ui.showScreen('settings'),
+  grimoire: () => {
+    save.discover('icewall');
+    save.discover('meteor');
+    ui.revealHint('lightning');
+    ui.showScreen('grimoire');
+  },
+  pause: () => { startHud('bots'); ui.showScreen('pause'); },
+  results: () => ui.showScreen('results', {
+    victory: q.get('lose') !== '1', title: q.get('lose') === '1' ? 'Defeat' : 'Victory!',
+    rows: [
+      { name: 'Apprentice', kills: 3, deaths: 1, damage: 142, accuracy: 0.62, color: '#3f5bd8', isLocal: true },
+      { name: 'Thistle', kills: 1, deaths: 3, damage: 77, accuracy: 0.41, color: '#d8503f' },
+      { name: 'Merrow', kills: 0, deaths: 0, damage: 12, accuracy: 0.2, color: '#8a4fd8' },
+    ],
+    stats: { casts: 24, accuracy: 0.62, discovered: 5 },
+  }),
+  hud: () => { startHud(q.get('mode') || 'bots'); scriptHud(); },
+  guide: () => {
+    startHud('tutorial');
+    ui.guide.show('Draw a circle while holding Cast to throw a Fireball at the dummy. Take your time!', { runeId: 'circle', step: 2, total: 6, skippable: true });
+  },
+  training: () => {
+    startHud('training');
+    ui.training.show({ infiniteMana: true, noCooldowns: true, revealAll: false });
+    ui.training.setGuesses([{ runeId: 'circle', score: 0.82 }, { runeId: 'spiral', score: 0.55 }, { runeId: 'star', score: 0.31 }]);
+  },
+  discovery: () => { startHud('bots'); ui.celebrateDiscovery('icewall'); },
+  toast: () => { startHud('bots'); ui.toast('Whispers from the Grimoire: “Mountains rise and fall, rise and fall.”', 'hint'); },
+};
+(startOpts[screen] || startOpts.menu)();
+</script>
+</body>
+</html>
