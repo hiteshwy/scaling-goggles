@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RUNE DUEL: VFX harness</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script type="importmap">
+{ "imports": { "three": "../vendor/three/build/three.module.js", "three/addons/": "../vendor/three/addons/" } }
+</script>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0820; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; }
+  #hud { position: fixed; left: 8px; top: 8px; color: #fff; font: 12px/1.4 monospace; text-shadow: 0 0 3px #000; pointer-events: none; white-space: pre; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"></div>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { bus } from '../src/core/bus.js';
+import { QUALITY_TIERS } from '../src/core/quality.js';
+import { SPELLS } from '../src/shared/spells.js';
+import { ARENA } from '../src/shared/arena.js';
+import { createVfx } from '../src/vfx/index.js';
+
+const q = new URLSearchParams(location.search);
+const FX = q.get('fx') || 'all';
+const PRE = parseFloat(q.get('t') || '0');
+const FREEZE = q.has('freeze') ? q.get('freeze') !== '0' : q.has('t');
+const FP = q.get('fp') === '1';
+const TIER = q.get('q') || 'high';
+const canvas = document.getElementById('c');
+const hud = document.getElementById('hud');
+
+// ---------- renderer: gfx module when available, otherwise a minimal HDR + bloom pipeline ----------
+let gfx = null;
+let useOwn = true;
+if (q.get('gfx') !== '0') {
+  try {
+    const m = await import('../src/gfx/index.js');
+    gfx = m.createGfx({ canvas, settings: {} });
+    if (gfx && gfx.scene && gfx.camera && gfx.lightPool) useOwn = false; else gfx = null;
+  } catch (e) { gfx = null; }
+}
+let composer = null;
+if (useOwn) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+  renderer.setPixelRatio(1);
+  renderer.setSize(innerWidth, innerHeight, false);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.0;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#171040');
+  const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 400);
+  const lights = [];
+  const pool = {
+    acquire(o) {
+      for (const l of lights) if (!l.used) {
+        l.used = true; l.color.set(o.color); l.intensity = o.intensity; l.distance = o.distance; l.position.set(o.x, o.y, o.z); l.visible = true; return l;
+      }
+      return null;
+    },
+    release(h) { h.used = false; h.intensity = 0; h.visible = false; },
+  };
+  for (let i = 0; i < 6; i++) {
+    const l = new THREE.PointLight(0xffffff, 0, 10, 2);
+    l.used = false; l.visible = false; l.set = (x, y, z) => l.position.set(x, y, z);
+    scene.add(l); lights.push(l);
+  }
+  scene.add(new THREE.HemisphereLight('#6a7ae8', '#2a1a44', 0.9));
+  const key = new THREE.DirectionalLight('#ffd7a8', 1.6); key.position.set(-8, 14, 6); scene.add(key);
+  gfx = { renderer, scene, camera, lightPool: pool, quality: QUALITY_TIERS[TIER], uniforms: { uTime: { value: 0 } }, fx: {}, resize() {} };
+  composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType }));
+  composer.addPass(new RenderPass(scene, camera));
+  composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.8, 0.55, 1.0));
+  composer.addPass(new OutputPass());
+  addEventListener('resize', () => {
+    renderer.setSize(innerWidth, innerHeight, false); composer.setSize(innerWidth, innerHeight);
+    camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  });
+}
+const scene = gfx.scene, camera = gfx.camera;
+
+// ---------- stand-in world dressing ----------
+const ground = new THREE.Mesh(new THREE.CircleGeometry(ARENA.radius, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#2b2858' }));
+scene.add(ground);
+const ring = new THREE.Mesh(new THREE.RingGeometry(4.8, 5.0, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#7fe7ff' }));
+ring.position.y = 0.02; scene.add(ring);
+for (let i = 0; i < 8; i++) {
+  const a = i / 8 * Math.PI * 2;
+  const p = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.75, 4.5 - (i % 3), 10), new THREE.MeshBasicMaterial({ color: '#4d4478' }));
+  p.position.set(Math.cos(a) * 17, 2.2, Math.sin(a) * 17); scene.add(p);
+}
+
+// ---------- fake world view ----------
+const view = { time: 0, localId: 'p1', entities: new Map(), projectiles: new Map(), zones: new Map(), beams: new Map() };
+function mkEnt(id, name, color, x, z, yaw, kind) {
+  const e = {
+    id, name, kind: kind || 'wizard', isBot: id !== 'p1', team: 0, color, pos: { x, y: 0, z }, vel: { x: 0, y: 0, z: 0 }, yaw, pitch: 0, onGround: true, alive: true,
+    hp: 100, maxHp: 100, mana: 100, maxMana: 100, cooldowns: {}, shieldHp: 0, shieldTime: 0, mirrorTime: 0, healTime: 0, healRate: 0,
+    burnTime: 0, burnDps: 0, poisonTime: 0, poisonDps: 0, slowTime: 0, slowFactor: 1, castAnim: 9,
+  };
+  view.entities.set(id, e);
+  const g = new THREE.Group();
+  const robe = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.55, 1.4, 12), new THREE.MeshBasicMaterial({ color }));
+  robe.position.y = 0.7; g.add(robe);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), new THREE.MeshBasicMaterial({ color: '#f2c6a0' }));
+  head.position.y = 1.55; g.add(head);
+  const hat = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.7, 12), new THREE.MeshBasicMaterial({ color }));
+  hat.position.y = 2.0; g.add(hat);
+  scene.add(g);
+  e.mesh = g;
+  return e;
+}
+const E = {
+  p1: mkEnt('p1', 'You', '#3f5bd8', 0, 8, 0),
+  A: mkEnt('A', 'Merrow', '#8a4fd8', -8, 2, 0),
+  B: mkEnt('B', 'Thistle', '#d8503f', 3, -12, 0),
+  C: mkEnt('C', 'Oswin', '#3fae7a', -4, -8, 0),
+};
+E.p1.mesh.visible = false;
+function face(e, t) { const dx = t.pos.x - e.pos.x, dz = t.pos.z - e.pos.z; e.yaw = Math.atan2(-dx, -dz); }
+face(E.A, E.B); face(E.B, E.A); face(E.C, E.A);
+
+// ---------- vfx ----------
+const vfx = createVfx({ gfx, bus, getView: () => view, quality: TIER });
+vfx.setAmbient({
+  braziers: [{ x: -6, y: 0, z: -4 }, { x: 8, y: 0, z: -8 }, { x: 0, y: 1.2, z: -15 }],
+  lanterns: [{ x: -9, y: 3.2, z: 4 }, { x: 9, y: 3.2, z: 4 }, { x: -3, y: 3.5, z: -10 }],
+  crystals: [{ x: 11, y: 0.5, z: 0, color: '#7fe7ff' }, { x: -12, y: 0.5, z: -3, color: '#ff8ae2' }],
+  runeCircles: ARENA.runeCircles,
+});
+vfx.prewarm();
+if (gfx.renderer.compile) gfx.renderer.compile(scene, camera);
+bus.on('fx:shake', (e) => { window.__lastShake = e; });
+const log = [];
+for (const t of ['fx:shake', 'fx:fov', 'fx:flash', 'fx:chroma']) bus.on(t, (e) => { log.push(t + ' ' + JSON.stringify(e)); if (log.length > 6) log.shift(); });
+
+// ---------- scripted scenarios ----------
+let T = 0;
+const events = [];
+const emit = (t, type, p) => bus.emit(type, p);
+const ev = (t, fn) => events.push({ t, fn });
+const P = (x, y, z) => ({ x, y, z });
+function dirTo(a, b, ay, by) {
+  const dx = b.x - a.x, dy = (by === undefined ? 1.1 : by) - (ay === undefined ? 1.7 : ay), dz = b.z - a.z;
+  const l = Math.hypot(dx, dy, dz) || 1;
+  return { x: dx / l, y: dy / l, z: dz / l };
+}
+let pid = 0;
+function staff(e) { const s = {}; vfx.ctx.staffPos(e.id, s); return s; }
+
+function shoot(t, caster, target, spellId, opts = {}) {
+  const sp = SPELLS[spellId];
+  const id = 'pr' + (++pid);
+  ev(t, () => {
+    const o = staff(caster);
+    const tgt = { x: target.pos.x, y: 1.1, z: target.pos.z };
+    const d = dirTo(o, tgt, o.y, 1.1);
+    bus.emit('w:cast', { casterId: caster.id, spellId, origin: P(o.x, o.y, o.z), dir: d });
+    const speed = sp.speed || 34;
+    const pr = { id, spellId, ownerId: caster.id, team: 0, pos: P(o.x, o.y, o.z), vel: P(d.x * speed, d.y * speed, d.z * speed), radius: sp.radius || 0.35, age: 0, life: 3 };
+    view.projectiles.set(id, pr);
+    bus.emit('w:projSpawn', { id, spellId, ownerId: caster.id, pos: pr.pos, vel: pr.vel });
+    const dist = Math.hypot(tgt.x - o.x, tgt.y - o.y, tgt.z - o.z) - (opts.stopShort || 0.5);
+    pr.hitIn = dist / speed;
+    pr.hit = opts.kind || 'entity'; pr.target = target; pr.tgt = tgt;
+    pr.dir = d;
+  });
+}
+// projectile integrator + hit resolution for the fake world
+function simWorld(dt) {
+  view.time += dt;
+  view.projectiles.forEach((pr, id) => {
+    pr.age += dt;
+    pr.pos.x += pr.vel.x * dt; pr.pos.y += pr.vel.y * dt; pr.pos.z += pr.vel.z * dt;
+    if (pr.age >= pr.hitIn) {
+      view.projectiles.delete(id);
+      const n = P(-pr.dir.x, 0.4, -pr.dir.z);
+      const l = Math.hypot(n.x, n.y, n.z); n.x /= l; n.y /= l; n.z /= l;
+      bus.emit('w:projHit', { id, spellId: pr.spellId, ownerId: pr.ownerId, pos: P(pr.pos.x, pr.pos.y, pr.pos.z), normal: n, targetId: pr.target.id, kind: pr.hit });
+      if (pr.hit === 'entity') {
+        bus.emit('w:damage', { targetId: pr.target.id, sourceId: pr.ownerId, spellId: pr.spellId, amount: 20, absorbed: 0, pos: P(pr.pos.x, pr.pos.y, pr.pos.z), hpAfter: 80, kind: 'direct' });
+        if (SPELLS[pr.spellId].dot && SPELLS[pr.spellId].dot.status === 'burn') { pr.target.burnTime = 3; bus.emit('w:status', { targetId: pr.target.id, status: 'burn', on: true }); }
+      }
+      if (pr.onHit) pr.onHit(pr);
+    }
+  });
+  view.zones.forEach((z) => { z.age += dt; });
+  view.beams.forEach((b, id) => { b.age += dt; if (b.age >= b.duration) view.beams.delete(id); });
+  for (const k in E) {
+    const e = E[k];
+    for (const f of ['shieldTime', 'mirrorTime', 'healTime', 'burnTime', 'poisonTime', 'slowTime']) if (e[f] > 0) e[f] = Math.max(0, e[f] - dt);
+    if (e.shieldTime <= 0) e.shieldHp = 0;
+    e.mesh.position.set(e.pos.x, e.pos.y, e.pos.z);
+    e.mesh.rotation.y = e.yaw;
+    e.castAnim += dt;
+  }
+}
+
+const SCRIPTS = {
+  fireball(o) {
+    shoot(o + 0.2, E.A, E.B, 'fireball');
+    shoot(o + 1.6, E.C, E.A, 'fireball');
+    return 3.6;
+  },
+  heal(o) {
+    ev(o + 0.2, () => {
+      const c = FP ? E.p1 : E.A;
+      bus.emit('w:cast', { casterId: c.id, spellId: 'heal', origin: P(c.pos.x, 1.6, c.pos.z), dir: P(0, 0, -1) });
+      c.healTime = 1.5; c.healRate = 20; c.hp = 60;
+      bus.emit('w:status', { targetId: c.id, status: 'heal', on: true });
+    });
+    ev(o + 0.7, () => bus.emit('w:heal', { targetId: FP ? 'p1' : 'A', sourceId: 'A', amount: 10, hpAfter: 70 }));
+    ev(o + 1.2, () => bus.emit('w:heal', { targetId: FP ? 'p1' : 'A', sourceId: 'A', amount: 10, hpAfter: 80 }));
+    return 3;
+  },
+  shield(o) {
+    ev(o + 0.1, () => {
+      const t = FP ? E.p1 : E.B;
+      bus.emit('w:cast', { casterId: t.id, spellId: 'shield', origin: P(t.pos.x, 1.6, t.pos.z), dir: P(0, 0, -1) });
+      t.shieldTime = 3; t.shieldHp = 40;
+      bus.emit('w:shield', { targetId: t.id, kind: 'shield', on: true });
+    });
+    const tg = FP ? E.p1 : E.B;
+    shoot(o + 0.7, E.A, tg, 'fireball', { kind: 'shield', stopShort: 1.5 });
+    ev(o + 1.0, () => {
+      const c = vfx.ctx, p = {};
+      const cam = FP ? camera.position : { x: tg.pos.x, y: tg.pos.y + 1, z: tg.pos.z };
+      const a = dirTo(staff(E.A), { x: tg.pos.x, z: tg.pos.z }, 1.6, 1.0);
+      p.x = cam.x - a.x * 1.4; p.y = cam.y + 0.3; p.z = cam.z - a.z * 1.4;
+      bus.emit('w:shieldHit', { targetId: tg.id, kind: 'shield', amount: 20, pos: p, broken: false });
+    });
+    ev(o + 1.9, () => {
+      const cam = FP ? camera.position : { x: tg.pos.x, y: tg.pos.y + 1, z: tg.pos.z };
+      bus.emit('w:shieldHit', { targetId: tg.id, kind: 'shield', amount: 20, pos: P(cam.x - 0.6, cam.y + 0.5, cam.z + 1.1), broken: true });
+      tg.shieldTime = 0; tg.shieldHp = 0;
+      bus.emit('w:shield', { targetId: tg.id, kind: 'shield', on: false });
+    });
+    return 3.4;
+  },
+  icewall(o) {
+    ev(o + 0.2, () => {
+      const z = { id: 'z1', kind: 'icewall', spellId: 'icewall', ownerId: 'A', team: 0, pos: P(-1, 0, -5), yaw: 0.5, radius: 3, width: 6, height: 3.2, thickness: 0.9, age: 0, duration: 5, delay: 0, hp: 90, maxHp: 90 };
+      view.zones.set('z1', z);
+      bus.emit('w:zoneSpawn', { id: 'z1', kind: 'icewall', spellId: 'icewall', ownerId: 'A', pos: z.pos, yaw: z.yaw, radius: 3, width: 6, height: 3.2, duration: 5, delay: 0 });
+    });
+    ev(o + 1.6, () => bus.emit('w:zoneHit', { id: 'z1', kind: 'icewall', pos: P(-0.2, 1.6, -4.9), amount: 20 }));
+    ev(o + 2.4, () => { view.zones.delete('z1'); bus.emit('w:zoneEnd', { id: 'z1', kind: 'icewall', spellId: 'icewall', pos: P(-1, 0, -5), reason: 'destroyed' }); });
+    ev(o + 3.0, () => {
+      const z = { id: 'z2', kind: 'icewall', spellId: 'icewall', ownerId: 'A', pos: P(5, 0, -3), yaw: -0.4, radius: 3, width: 6, height: 3.2, thickness: 0.9, age: 0, duration: 2, delay: 0, hp: 90, maxHp: 90 };
+      view.zones.set('z2', z);
+      bus.emit('w:zoneSpawn', { id: 'z2', kind: 'icewall', spellId: 'icewall', ownerId: 'A', pos: z.pos, yaw: z.yaw, radius: 3, width: 6, height: 3.2, duration: 2, delay: 0 });
+    });
+    ev(o + 5.0, () => { view.zones.delete('z2'); bus.emit('w:zoneEnd', { id: 'z2', kind: 'icewall', spellId: 'icewall', pos: P(5, 0, -3), reason: 'expire' }); });
+    return 7.0;
+  },
+  lightning(o) {
+    for (const [t, from, to] of [[0.3, E.A, E.B], [1.5, E.C, E.A]]) {
+      ev(o + t, () => {
+        const f = staff(from);
+        const tt = P(to.pos.x, 1.1, to.pos.z);
+        bus.emit('w:cast', { casterId: from.id, spellId: 'lightning', origin: f, dir: dirTo(f, tt, f.y, 1.1) });
+        bus.emit('w:beam', { casterId: from.id, spellId: 'lightning', from: f, to: tt, targetId: to.id });
+      });
+    }
+    return 2.6;
+  },
+  blink(o) {
+    ev(o + 0.3, () => {
+      const f = E.C.pos, to = P(f.x + 8, 0, f.z - 6);
+      bus.emit('w:cast', { casterId: 'C', spellId: 'blink', origin: P(f.x, 1.6, f.z), dir: P(0.8, 0, -0.6) });
+      bus.emit('w:blink', { id: 'C', from: P(f.x, 0, f.z), to });
+      f.x = to.x; f.z = to.z;
+    });
+    ev(o + 2.0, () => { E.C.pos.x = -4; E.C.pos.z = -8; });
+    return 2.6;
+  },
+  meteor(o) {
+    ev(o + 0.2, () => {
+      const z = { id: 'm1', kind: 'meteor', spellId: 'meteor', ownerId: 'A', team: 0, pos: P(2, 0, -6), yaw: 0, radius: 4.8, width: 0, height: 0, thickness: 0, age: 0, duration: 1.4, delay: 1.4, hp: 0, maxHp: 0 };
+      view.zones.set('m1', z);
+      bus.emit('w:cast', { casterId: 'A', spellId: 'meteor', origin: staff(E.A), dir: P(0.6, 0, -0.8) });
+      bus.emit('w:zoneSpawn', { id: 'm1', kind: 'meteor', spellId: 'meteor', ownerId: 'A', pos: z.pos, yaw: 0, radius: 4.8, width: 0, height: 0, duration: 1.4, delay: 1.4 });
+    });
+    ev(o + 1.6, () => { view.zones.delete('m1'); bus.emit('w:zoneEnd', { id: 'm1', kind: 'meteor', spellId: 'meteor', pos: P(2, 0, -6), reason: 'impact' }); });
+    return 5.0;
+  },
+  drain(o) {
+    ev(o + 0.2, () => {
+      view.beams.set('b1', { id: 'b1', spellId: 'drain', casterId: 'A', targetId: 'B', age: 0, duration: 2 });
+      bus.emit('w:cast', { casterId: 'A', spellId: 'drain', origin: staff(E.A), dir: dirTo(staff(E.A), E.B.pos) });
+      bus.emit('w:beamStart', { id: 'b1', spellId: 'drain', casterId: 'A', targetId: 'B', duration: 2 });
+    });
+    ev(o + 2.2, () => bus.emit('w:beamEnd', { id: 'b1', spellId: 'drain', casterId: 'A', targetId: 'B' }));
+    E.B.pos.x = -1; E.B.pos.z = -9; face(E.B, E.A); face(E.A, E.B);
+    return 3.4;
+  },
+  poisonnova(o) {
+    ev(o + 0.2, () => {
+      bus.emit('w:cast', { casterId: 'C', spellId: 'poisonnova', origin: P(-4, 1.6, -8), dir: P(0, 0, -1) });
+      bus.emit('w:nova', { casterId: 'C', spellId: 'poisonnova', pos: P(-4, 0, -8), radius: 7.5, duration: 0.55 });
+    });
+    ev(o + 0.8, () => { E.A.poisonTime = 5; bus.emit('w:status', { targetId: 'A', status: 'poison', on: true }); });
+    return 4.4;
+  },
+  windpush(o) {
+    ev(o + 0.2, () => {
+      const f = staff(E.A);
+      bus.emit('w:cast', { casterId: 'A', spellId: 'windpush', origin: f, dir: dirTo(f, E.B.pos, f.y, 1.3) });
+      bus.emit('w:cone', { casterId: 'A', spellId: 'windpush', origin: f, dir: dirTo(f, E.B.pos, f.y, 1.3), range: 11, angle: 0.6 });
+      bus.emit('w:knockback', { targetId: 'B', sourceId: 'A' });
+    });
+    E.B.pos.x = -4; E.B.pos.z = -6; face(E.B, E.A); face(E.A, E.B);
+    return 2.4;
+  },
+  mirror(o) {
+    ev(o + 0.1, () => {
+      E.B.mirrorTime = 1.6;
+      bus.emit('w:shield', { targetId: 'B', kind: 'mirror', on: true });
+    });
+    shoot(o + 0.6, E.A, E.B, 'fireball', { kind: 'reflect', stopShort: 1.4 });
+    ev(o + 0.95, () => bus.emit('w:shieldHit', { targetId: 'B', kind: 'mirror', amount: 20, pos: P(E.B.pos.x - 0.8, 1.3, E.B.pos.z + 1.0), broken: false }));
+    return 3.0;
+  },
+  ambient() { return 3; },
+  statuses(o) {
+    ev(o + 0.1, () => {
+      E.A.burnTime = 5; E.B.poisonTime = 5; E.C.slowTime = 5;
+      for (const [id, s] of [['A', 'burn'], ['B', 'poison'], ['C', 'slow']]) bus.emit('w:status', { targetId: id, status: s, on: true });
+    });
+    return 5.5;
+  },
+  misc(o) {
+    ev(o + 0.2, () => bus.emit('w:fizzle', { casterId: 'A' }));
+    ev(o + 0.8, () => { E.C.alive = false; bus.emit('w:death', { targetId: 'C', killerId: 'A', spellId: 'fireball', pos: P(E.C.pos.x, 0, E.C.pos.z), ringOut: false }); });
+    ev(o + 2.0, () => { E.C.alive = true; bus.emit('w:respawn', { id: 'C', pos: P(E.C.pos.x, 0, E.C.pos.z) }); });
+    ev(o + 3.0, () => vfx.discoveryBurst('#a6ff3d'));
+    return 5;
+  },
+};
+let period = 0;
+if (FX === 'all') {
+  for (const k of ['fireball', 'heal', 'shield', 'icewall', 'lightning', 'blink', 'meteor', 'drain', 'poisonnova', 'windpush', 'mirror', 'statuses', 'misc']) period += SCRIPTS[k](period);
+} else period = (SCRIPTS[FX] || SCRIPTS.fireball)(0);
+events.sort((a, b) => a.t - b.t);
+
+// ---------- camera ----------
+function placeCamera() {
+  if (FP) { camera.position.set(0, 1.6, 8); camera.lookAt(0, 1.4, -6); E.p1.mesh.visible = false; }
+  else if (FX === 'ambient') { camera.position.set(0, 5, 18); camera.lookAt(0, 2.5, -6); }
+  else if (FX === 'meteor') { camera.position.set(11, 5, 6); camera.lookAt(1, 2, -6); }
+  else if (FX === 'heal' || FX === 'shield' || FX === 'mirror' || FX === 'statuses') { camera.position.set(4, 2.4, -3); camera.lookAt(-3, 1.2, -9); }
+  else if (FX === 'lightning' || FX === 'poisonnova' || FX === 'blink') { camera.position.set(8, 3.2, 4); camera.lookAt(-1, 1.5, -7); }
+  else { camera.position.set(3, 2.4, 5); camera.lookAt(-2, 1.4, -6); }
+}
+placeCamera();
+if (FX === 'heal' || FX === 'shield' || FX === 'mirror') {
+  // keep the subject centred for those close-ups
+  const tgt = FX === 'heal' ? E.A : E.B;
+  camera.position.set(tgt.pos.x + 3.5, 2.2, tgt.pos.z + 4.5);
+  camera.lookAt(tgt.pos.x, 1.2, tgt.pos.z);
+}
+if (FX === 'statuses') { camera.position.set(-1, 2.4, 2); camera.lookAt(-1, 1.2, -8); }
+
+// ---------- main loop ----------
+let last = -1;
+function step(dt) {
+  T += dt;
+  const st = T % period;
+  if (last > st) { for (const e of events) if (e.t > last) e.fn(); last = -1; }
+  for (const e of events) if (e.t > last && e.t <= st) e.fn();
+  last = st;
+  simWorld(dt);
+  vfx.update(dt, T);
+}
+let frozen = false, frozenFrames = 0;
+const FIXED = 1 / 60;
+if (PRE > 0) { last = -1; for (let t = 0; t < PRE; t += FIXED) step(FIXED); }
+if (FREEZE) frozen = true;
+let prev = performance.now(), fpsAcc = 0, frames = 0, fps = 0;
+function loop(now) {
+  if (!frozen || ++frozenFrames < 4) requestAnimationFrame(loop);
+  const real = Math.min(0.1, (now - prev) / 1000); prev = now;
+  fpsAcc += real; frames++;
+  if (fpsAcc > 0.5) { fps = frames / fpsAcc; fpsAcc = 0; frames = 0; }
+  if (!frozen) step(q.has('fixed') ? FIXED : real);
+  if (useOwn) { if (q.has('nobloom')) gfx.renderer.render(scene, camera); else composer.render(); } else gfx.render(frozen ? 0 : real, T);
+  const s = vfx.stats();
+  const info = gfx.renderer.info.render;
+  hud.textContent = 'fx=' + FX + ' t=' + T.toFixed(2) + '  fps=' + fps.toFixed(0) + '  calls=' + info.calls + ' tris=' + info.triangles + '\nparticles(high)=' + s.particlesHigh + ' trails=' + s.trails + ' lights=' + s.lights + '\n' + log.join('\n');
+}
+window.__vfx = { vfx, view, E, step, bus };
+requestAnimationFrame(loop);
+window.__ready = true;
+</script>
+</body>
+</html>
