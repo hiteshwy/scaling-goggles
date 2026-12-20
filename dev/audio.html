@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rune Duel: audio lab</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { margin: 0; padding: 16px; background: #1b1530; color: #f3e6c4; font: 14px/1.4 system-ui, sans-serif; }
+  h1 { font-size: 18px; margin: 0 0 8px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; align-items: center; }
+  button { background: #3a2a63; color: #ffe9a8; border: 1px solid #c9a24a; border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+  button:hover { background: #55408f; }
+  #log { white-space: pre-wrap; background: #120d22; padding: 8px; border-radius: 6px; min-height: 40px; }
+</style>
+</head>
+<body>
+<h1>Audio lab</h1>
+<div class="row"><button id="unlock">Unlock audio</button>
+  <label>Intensity <input id="int" type="range" min="0" max="1" step="0.01" value="0"></label>
+  <button data-state="menu">Music: menu</button><button data-state="game">Music: game</button><button data-state="off">Music: off</button>
+  <label>Low HP <input id="hp" type="range" min="0" max="1" step="0.01" value="0"></label>
+</div>
+<div class="row" id="presets"></div>
+<div id="log"></div>
+<script type="module">
+import { Bus } from '../src/core/bus.js';
+import { createAudio } from '../src/audio/index.js';
+
+const settings = { master: 0.8, music: 0.5, sfx: 0.85, muted: false };
+const bus = new Bus();
+const audio = createAudio({ bus, settings });
+const log = document.getElementById('log');
+const say = (s) => { log.textContent = s; };
+
+let last = performance.now();
+(function loop(now) {
+  audio.update(Math.min(0.1, (now - last) / 1000));
+  last = now;
+  requestAnimationFrame(loop);
+})(last);
+
+const box = document.getElementById('presets');
+for (const name of audio.presetNames) {
+  const b = document.createElement('button');
+  b.textContent = name;
+  b.onclick = () => { audio.unlock(); audio.play(name, { x: 4, y: 0, z: -4, dur: 2 }); say('played ' + name); };
+  box.appendChild(b);
+}
+document.getElementById('unlock').onclick = () => say('unlocked: ' + audio.unlock());
+document.getElementById('int').oninput = (e) => audio.setIntensity(+e.target.value);
+document.getElementById('hp').oninput = (e) => audio.setLowHp(+e.target.value);
+for (const b of document.querySelectorAll('[data-state]')) b.onclick = () => { audio.unlock(); audio.setMusicState(b.dataset.state); say('music ' + b.dataset.state); };
+
+const SR = 44100;
+
+function analyze(buf) {
+  let peak = 0, nan = 0, energy = 0;
+  for (let c = 0; c < buf.numberOfChannels; c++) {
+    const d = buf.getChannelData(c);
+    for (let i = 0; i < d.length; i++) {
+      const v = d[i];
+      if (!Number.isFinite(v)) { nan++; continue; }
+      const a = Math.abs(v);
+      if (a > peak) peak = a;
+      energy += v * v;
+    }
+  }
+  return { peak, nan, rms: Math.sqrt(energy / (buf.length * buf.numberOfChannels)) };
+}
+
+/** Render one preset offline (seconds long) through the full master chain. */
+async function renderPresetOffline(name, seconds = 4) {
+  const off = new OfflineAudioContext(2, Math.floor(SR * seconds), SR);
+  const a = createAudio({ bus: new Bus(), settings: { master: 1, music: 1, sfx: 1, muted: false }, contextFactory: () => off });
+  a.unlock();
+  a.play(name, { local: true, dur: 1.5 });
+  const buf = await off.startRendering();
+  a.dispose();
+  return analyze(buf);
+}
+
+async function renderMusicOffline(seconds = 10) {
+  const off = new OfflineAudioContext(2, Math.floor(SR * seconds), SR);
+  const a = createAudio({ bus: new Bus(), settings: { master: 1, music: 1, sfx: 1, muted: false }, contextFactory: () => off });
+  a.unlock();
+  a.setMusicState('game');
+  a.setIntensity(1);
+  const m = a.debug.music;
+  m.level = 1;
+  for (let i = 0; i < 80; i++) a.update(0.1);
+  m.scheduleTo(seconds - 1);
+  const buf = await off.startRendering();
+  a.dispose();
+  return analyze(buf);
+}
+
+window.renderPresetOffline = renderPresetOffline;
+window.runAudioTests = async () => {
+  const fails = [];
+  const rows = [];
+  for (const name of audio.presetNames) {
+    const r = await renderPresetOffline(name);
+    rows.push(name + ':' + r.peak.toFixed(2));
+    if (r.nan > 0) fails.push(name + ' has ' + r.nan + ' NaN/inf samples');
+    if (!(r.peak > 0.002)) fails.push(name + ' is silent (peak ' + r.peak + ')');
+    if (!(r.peak < 1.0)) fails.push(name + ' clips (peak ' + r.peak + ')');
+  }
+  const mu = await renderMusicOffline();
+  if (mu.nan > 0 || !(mu.peak > 0.002) || !(mu.peak < 1.0)) fails.push('music render bad: ' + JSON.stringify(mu));
+  rows.push('music:' + mu.peak.toFixed(2));
+  // live path: unlock, fire every preset (must not throw), then stop everything
+  audio.unlock();
+  for (const name of audio.presetNames) audio.play(name, { x: 2, y: 0, z: -3, dur: 1 });
+  audio.setMusicState('game');
+  audio.setIntensity(0.9);
+  await new Promise((r) => setTimeout(r, 400));
+  audio.setMusicState('off');
+  const peakVoices = audio.debug.engine.peakSfx;
+  if (peakVoices > audio.debug.engine.maxSfx) fails.push('voice cap exceeded: ' + peakVoices);
+  say(rows.join('  ') + (fails.length ? '\nFAIL: ' + fails.join('; ') : '\nALL OK'));
+  if (fails.length) throw new Error(fails.join('; '));
+  return 'ALL OK ' + audio.presetNames.length + ' presets; ' + rows.join(' ');
+};
+</script>
+</body>
+</html>
