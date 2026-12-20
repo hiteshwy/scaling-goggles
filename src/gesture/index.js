@@ -908,5 +908,7 @@ export function createGesture({ layer, bus }) {
     get inkLength() { return inkLen; },
     get idleTime() { return clock - lastMoveT; },
     setCursor(x, y) { tipX = x; tipY = y; },
+    get cursorX() { return tipX; },
+    get cursorY() { return tipY; },
   };
 }
