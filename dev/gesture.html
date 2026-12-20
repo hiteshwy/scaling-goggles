@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>gesture + input harness</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<style>
+  html, body { margin: 0; height: 100%; width: 100%; overflow: hidden; background: #141035; color: #f3e4c0;
+    font-family: Georgia, serif; position: fixed; inset: 0; touch-action: none; -webkit-user-select: none; user-select: none; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; outline: none; }
+  #gesture-layer { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
+  #touch-layer { position: fixed; inset: 0; z-index: 20; pointer-events: none; }
+  #info { position: fixed; z-index: 10; left: 12px; top: 10px; font-size: 13px; line-height: 1.45; pointer-events: none;
+    text-shadow: 0 1px 2px #000; max-width: 46vw; }
+  #info b { color: #ffcf5c; }
+  #crosshair { position: fixed; z-index: 4; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; pointer-events: none;
+    border: 2px solid rgba(255, 244, 200, .8); border-radius: 50%; box-shadow: 0 0 8px rgba(255, 207, 92, .6); }
+</style>
+<link rel="stylesheet" href="../css/input.css">
+<script type="importmap">{ "imports": { "three": "../vendor/three/build/three.module.js", "three/addons/": "../vendor/three/addons/" } }</script>
+</head>
+<body>
+<canvas id="game" tabindex="0"></canvas>
+<div id="crosshair"></div>
+<div id="gesture-layer"></div>
+<div id="touch-layer"></div>
+<div id="info"></div>
+<script type="module">
+import { bus } from '../src/core/bus.js';
+import { settings } from '../src/core/save.js';
+import { createGesture } from '../src/gesture/index.js';
+import { createInput } from '../src/input/index.js';
+import { RUNES } from '../src/shared/runes.js';
+
+const q = new URLSearchParams(location.search);
+const canvas = document.getElementById('game');
+const info = document.getElementById('info');
+
+// dummy "world": twilight gradient with stars so the glow reads against something game-like
+const g = canvas.getContext('2d');
+function paintBackdrop() {
+  canvas.width = innerWidth;
+  canvas.height = innerHeight;
+  const grad = g.createLinearGradient(0, 0, 0, canvas.height);
+  grad.addColorStop(0, '#1b1446');
+  grad.addColorStop(0.55, '#3a2a7c');
+  grad.addColorStop(0.62, '#ff9e6b');
+  grad.addColorStop(0.64, '#2b3a2c');
+  grad.addColorStop(1, '#0d1a14');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  g.fillStyle = 'rgba(255,241,201,.8)';
+  for (let i = 0; i < 90; i++) g.fillRect((i * 9973) % canvas.width, (i * 7919) % (canvas.height * 0.55), 2, 2);
+}
+paintBackdrop();
+addEventListener('resize', paintBackdrop);
+
+const gesture = createGesture({ layer: document.getElementById('gesture-layer'), bus });
+const input = createInput({ canvas, layer: document.getElementById('touch-layer'), bus, settings, gesture });
+input.setEnabled(true);
+window.gesture = gesture; window.input = input; window.bus = bus;
+
+let last = null;
+bus.on('gesture:result', (r) => { last = r; });
+bus.on('input:drawStart', () => { last = null; });
+const fmt = (r) => r.top3.map((t) => t.runeId + ' ' + t.score.toFixed(2)).join(' | ');
+
+function renderInfo() {
+  const s = input.state;
+  const live = gesture.active ? gesture.livePeek() : null;
+  let html = '<b>gesture + input harness</b> (' + (input.isTouch ? 'touch' : 'mouse') + ')<br>';
+  html += 'yaw ' + s.yaw.toFixed(2) + ' pitch ' + s.pitch.toFixed(2) + ' move ' + s.mx.toFixed(2) + ',' + s.mz.toFixed(2) + (s.jump ? ' JUMP' : '') + (s.drawing ? ' <b>DRAWING</b>' : '') + '<br>';
+  if (live) html += 'live: ' + (live.reason === 'short' ? 'short' : fmt(live)) + '<br>';
+  if (last) {
+    html += '<b>' + (last.ok ? 'CAST ' + last.runeId.toUpperCase() : 'FIZZLE (' + last.reason + ')') + '</b> score ' + last.score.toFixed(2) + ' len ' + Math.round(last.length) + '<br>' + fmt(last);
+  } else {
+    html += 'Hold RMB / Q (or Cast) and draw a rune.';
+  }
+  info.innerHTML = html;
+}
+
+// ---- scripted demo: a sloppy synthetic stroke fed through begin / addPoint / end
+function sloppy(runeId) {
+  const rune = RUNES[runeId];
+  const size = Math.min(innerWidth, innerHeight) * 0.42;
+  const cx = innerWidth / 2 + (Number(q.get('dx')) || 0);
+  const cy = innerHeight * 0.46;
+  const rot = (Math.random() - 0.5) * 0.3;
+  const strokes = [];
+  for (const poly of rune.strokes) {
+    const pts = [];
+    const total = poly.length - 1;
+    const per = 14;
+    for (let i = 0; i < total * per; i++) {
+      const t = i / per;
+      const k = Math.floor(t);
+      const f = t - k;
+      const a = poly[k];
+      const b = poly[Math.min(poly.length - 1, k + 1)];
+      let x = a[0] + (b[0] - a[0]) * f - 0.5;
+      let y = a[1] + (b[1] - a[1]) * f - 0.5;
+      const w = Math.sin(i * 0.31) * 0.012 + (Math.random() - 0.5) * 0.012;
+      x += w; y -= w;
+      pts.push({ x: cx + (x * Math.cos(rot) - y * Math.sin(rot)) * size, y: cy + (x * Math.sin(rot) + y * Math.cos(rot)) * size });
+    }
+    strokes.push(pts);
+  }
+  return strokes;
+}
+
+function scribble() {
+  const pts = [];
+  let x = innerWidth / 2; let y = innerHeight / 2; let h = 0;
+  for (let i = 0; i < 70; i++) { h += (Math.random() - 0.5) * 2.4; x += Math.cos(h) * 12; y += Math.sin(h) * 12; pts.push({ x, y }); }
+  return [pts];
+}
+
+const demo = q.get('demo');
+if (demo) {
+  const strokes = demo === 'scribble' ? scribble() : sloppy(demo);
+  const dur = Number(q.get('dur')) || 1;
+  const hold = Number(q.get('hold')) || 0.05;
+  let t0 = null;
+  let begun = false;
+  const fed = strokes.map(() => 0);
+  let ended = false;
+  window.__demoTick = (now) => {
+    if (ended) return;
+    if (t0 === null) t0 = now;
+    const el = (now - t0) / 1000;
+    if (!begun) { gesture.begin(); begun = true; }
+    const total = strokes.reduce((a, s) => a + s.length, 0);
+    const want = Math.min(total, Math.floor((el / dur) * total));
+    let acc = 0;
+    for (let s = 0; s < strokes.length; s++) {
+      const target = Math.max(0, Math.min(strokes[s].length, want - acc));
+      while (fed[s] < target) { gesture.addPoint(strokes[s][fed[s]].x, strokes[s][fed[s]].y); fed[s]++; }
+      if (fed[s] === strokes[s].length && fed[s] > 0 && !strokes[s].up) { gesture.penUp(); strokes[s].up = true; }
+      acc += strokes[s].length;
+    }
+    if (el >= dur + hold) {
+      ended = true;
+      const r = gesture.end();
+      bus.emit('input:drawEnd', { result: r });
+    }
+  };
+}
+if (q.get('ghost')) gesture.showGhost(q.get('ghost'), { loop: true });
+
+let prev = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - prev) / 1000);
+  prev = now;
+  if (window.__demoTick) window.__demoTick(now);
+  input.update(dt);
+  gesture.update(dt);
+  renderInfo();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
