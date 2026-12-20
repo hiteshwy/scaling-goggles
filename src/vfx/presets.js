@@ -1,0 +1,47 @@
+// Particle presets. Colours come from the caller (cA at spawn, cB at death); presets set HDR intensity and shape.
+import { definePreset } from './particles.js';
+import { SPRITE } from './atlas.js';
+
+const S = SPRITE;
+
+export const PR = {
+  flash: definePreset({ sprite: S.SOFT, life: [0.14, 0.22], size0: [1.0, 1.3], size1: [2.2, 2.8], speed: [0, 0], i0: 4, a0: 0.9, i1: 1, a1: 0 }),
+  glow: definePreset({ sprite: S.SOFT, life: [0.3, 0.45], size0: [0.5, 0.7], size1: [0.1, 0.2], speed: [0, 0.2], i0: 3, a0: 0.8, i1: 1, a1: 0 }),
+  trailGlow: definePreset({ sprite: S.SOFT, life: [0.07, 0.09], size0: [0.9, 1.0], size1: [0.9, 1.0], speed: [0, 0], i0: 2.6, a0: 0.8, i1: 2, a1: 0.5 }),
+  spark: definePreset({ sprite: S.STREAK, life: [0.3, 0.7], size0: [0.05, 0.09], size1: [0.02, 0.04], speed: [4, 12], grav: 9, drag: 1.2, stretch: 0.05, i0: 5, a0: 1, i1: 1.4, a1: 0 }),
+  sparkFine: definePreset({ sprite: S.STREAK, life: [0.2, 0.45], size0: [0.04, 0.07], size1: [0.01, 0.03], speed: [3, 8], grav: 6, drag: 1.5, stretch: 0.06, i0: 5, a0: 1, i1: 1.2, a1: 0 }),
+  ember: definePreset({ sprite: S.SOFT, life: [0.9, 1.8], size0: [0.05, 0.1], size1: [0.01, 0.03], speed: [0.6, 2.2], grav: -1.4, drag: 0.8, wobble: [0.18, 3.2], twinkle: 0.5, i0: 4, a0: 1, i1: 1.2, a1: 0, hemi: true }),
+  flame: definePreset({ sprite: S.FLAME, life: [0.35, 0.65], size0: [0.22, 0.34], size1: [0.04, 0.1], speed: [0.1, 0.5], grav: -2.2, drag: 0.6, rot: 0, i0: 3.4, a0: 0.9, i1: 1, a1: 0, wobble: [0.05, 9] }),
+  flameBig: definePreset({ sprite: S.FLAME, life: [0.7, 1.1], size0: [0.5, 0.75], size1: [0.1, 0.2], speed: [0.2, 0.7], grav: -2.8, drag: 0.5, i0: 3, a0: 0.85, i1: 0.9, a1: 0, wobble: [0.12, 6] }),
+  smoke: definePreset({ sprite: S.SMOKE, alpha: true, life: [1.0, 1.8], size0: [0.3, 0.5], size1: [0.9, 1.5], speed: [0.4, 1.4], grav: -0.6, drag: 1.4, rot: 1, rotVel: [-0.7, 0.7], i0: 1, a0: 0.55, i1: 1, a1: 0 }),
+  smokeBig: definePreset({ sprite: S.SMOKE, alpha: true, life: [1.6, 2.8], size0: [0.8, 1.2], size1: [2.2, 3.4], speed: [1.5, 5], grav: -0.7, drag: 1.8, rot: 1, rotVel: [-0.5, 0.5], i0: 1, a0: 0.7, i1: 1, a1: 0, hemi: true }),
+  dust: definePreset({ sprite: S.SMOKE, alpha: true, life: [0.6, 1.1], size0: [0.2, 0.35], size1: [0.7, 1.1], speed: [0.8, 2.6], grav: 0.2, drag: 2.2, rot: 1, rotVel: [-1, 1], i0: 1, a0: 0.4, i1: 1, a1: 0, hemi: true }),
+  debrisHot: definePreset({ sprite: S.SHARD, life: [0.8, 1.5], size0: [0.1, 0.2], size1: [0.06, 0.12], speed: [6, 16], grav: 16, drag: 0.35, rot: 1, rotVel: [-9, 9], i0: 2.6, a0: 1, i1: 0.5, a1: 0.9, hemi: true, cj: 0.4 }),
+  debrisDark: definePreset({ sprite: S.SHARD, alpha: true, life: [1.0, 1.8], size0: [0.12, 0.24], size1: [0.1, 0.2], speed: [5, 13], grav: 15, drag: 0.3, rot: 1, rotVel: [-8, 8], i0: 1, a0: 1, i1: 1, a1: 0.8, hemi: true }),
+  leaf: definePreset({ sprite: S.LEAF, alpha: true, life: [1.4, 2.4], size0: [0.1, 0.16], size1: [0.1, 0.16], speed: [0.4, 1.5], grav: -0.9, drag: 1.2, rot: 1, rotVel: [-4, 4], wobble: [0.35, 3.6], i0: 1, a0: 1, i1: 1, a1: 0, hold: 1, hemi: true }),
+  star: definePreset({ sprite: S.STAR, life: [0.6, 1.1], size0: [0.12, 0.2], size1: [0.02, 0.05], speed: [2, 6], grav: 3, drag: 1, rot: 1, rotVel: [-5, 5], i0: 4, a0: 1, i1: 1.2, a1: 0, twinkle: 0.5 }),
+  sparkle: definePreset({ sprite: S.SPARKLE, life: [0.5, 1.1], size0: [0.1, 0.18], size1: [0.02, 0.05], speed: [0.2, 1.2], grav: -0.5, drag: 1, rot: 1, rotVel: [-2, 2], twinkle: 0.7, i0: 4, a0: 1, i1: 1.4, a1: 0 }),
+  bubble: definePreset({ sprite: S.BUBBLE, life: [0.9, 1.7], size0: [0.04, 0.09], size1: [0.1, 0.18], speed: [0.2, 0.9], grav: -0.9, drag: 0.8, wobble: [0.1, 4], i0: 2.2, a0: 0.9, i1: 1.2, a1: 0, hemi: true }),
+  mote: definePreset({ sprite: S.SOFT, life: [1.0, 2.0], size0: [0.04, 0.08], size1: [0.02, 0.04], speed: [0.2, 1.2], grav: -0.3, drag: 1.5, wobble: [0.12, 2.5], twinkle: 0.4, i0: 3, a0: 1, i1: 1.4, a1: 0 }),
+  moteIn: definePreset({ sprite: S.SOFT, life: [0.3, 0.5], size0: [0.1, 0.15], size1: [0.02, 0.04], speed: [4, 8], i0: 3.5, a0: 1, i1: 1.4, a1: 0.6 }),
+  firefly: definePreset({ sprite: S.SOFT, life: [7, 12], size0: [0.1, 0.16], size1: [0.1, 0.16], speed: [0, 0.15], wobble: [0.9, 0.7], twinkle: 0.85, i0: 2.4, a0: 0.9, i1: 2.4, a1: 0.9, hold: 1 }),
+  pollen: definePreset({ sprite: S.SOFT, life: [8, 14], size0: [0.04, 0.07], size1: [0.04, 0.07], speed: [0, 0.2], grav: -0.02, wobble: [1.4, 0.4], twinkle: 0.5, i0: 1.6, a0: 0.55, i1: 1.6, a1: 0.55, hold: 1 }),
+  lanternGlow: definePreset({ sprite: S.SOFT, life: [7.5, 7.5], size0: [1.1, 1.1], size1: [1.1, 1.1], speed: [0, 0], twinkle: 0.25, i0: 1.6, a0: 0.5, i1: 1.6, a1: 0.5, hold: 1 }),
+  crystalGlow: definePreset({ sprite: S.SOFT, life: [7.5, 7.5], size0: [0.9, 0.9], size1: [0.9, 0.9], speed: [0, 0], twinkle: 0.3, i0: 2.2, a0: 0.5, i1: 2.2, a1: 0.5, hold: 1 }),
+  flameStatic: definePreset({ sprite: S.FLAME, life: [0.7, 1.1], size0: [0.5, 0.7], size1: [0.12, 0.2], speed: [0, 0.2], grav: -1.5, drag: 0.5, i0: 3.2, a0: 0.85, i1: 0.9, a1: 0, wobble: [0.07, 7], jitter: 0.18 }),
+  runeSpark: definePreset({ sprite: S.SPARKLE, life: [1.2, 2.2], size0: [0.1, 0.16], size1: [0.02, 0.04], speed: [0.1, 0.4], grav: -0.6, drag: 0.5, twinkle: 0.7, rot: 1, i0: 3.2, a0: 0.9, i1: 1.4, a1: 0 }),
+  ringPuff: definePreset({ sprite: S.RING, life: [0.35, 0.5], size0: [0.2, 0.3], size1: [1.6, 2.4], speed: [0, 0], i0: 3, a0: 0.9, i1: 1.2, a1: 0 }),
+  streak: definePreset({ sprite: S.STREAK, life: [0.25, 0.55], size0: [0.05, 0.09], size1: [0.02, 0.05], speed: [14, 28], drag: 1.4, stretch: 0.09, i0: 3, a0: 0.9, i1: 1, a1: 0 }),
+  wind: definePreset({ sprite: S.STREAK, life: [0.45, 0.9], size0: [0.07, 0.12], size1: [0.03, 0.06], speed: [10, 22], drag: 1.2, stretch: 0.11, i0: 2.4, a0: 0.8, i1: 1, a1: 0 }),
+  windArc: definePreset({ sprite: S.CRESCENT, life: [0.3, 0.55], size0: [0.5, 0.8], size1: [1.1, 1.7], speed: [8, 14], drag: 1.6, rot: 1, rotVel: [-3, 3], i0: 2, a0: 0.6, i1: 1, a1: 0 }),
+  iceChip: definePreset({ sprite: S.SHARD, life: [0.7, 1.2], size0: [0.1, 0.2], size1: [0.05, 0.1], speed: [3, 9], grav: 12, drag: 0.4, rot: 1, rotVel: [-8, 8], i0: 2.4, a0: 1, i1: 1.1, a1: 0.8, hemi: true }),
+  frostMist: definePreset({ sprite: S.SMOKE, life: [1.4, 2.4], size0: [0.5, 0.8], size1: [1.4, 2.0], speed: [0.2, 0.9], grav: 0.2, drag: 1.6, rot: 1, rotVel: [-0.4, 0.4], i0: 1.6, a0: 0.28, i1: 1.2, a1: 0, hemi: true }),
+  frostMote: definePreset({ sprite: S.SPARKLE, life: [0.8, 1.4], size0: [0.06, 0.1], size1: [0.02, 0.04], speed: [0.1, 0.6], grav: 0.4, drag: 1, wobble: [0.1, 3], twinkle: 0.6, rot: 1, i0: 3.4, a0: 1, i1: 1.4, a1: 0 }),
+  miasma: definePreset({ sprite: S.SMOKE, life: [1.8, 3.2], size0: [0.9, 1.4], size1: [2.2, 3.2], speed: [0.2, 0.9], grav: -0.35, drag: 1.4, rot: 1, rotVel: [-0.4, 0.4], i0: 1.3, a0: 0.32, i1: 0.9, a1: 0, hemi: true }),
+  wisp: definePreset({ sprite: S.SOFT, life: [1.2, 2.0], size0: [0.16, 0.26], size1: [0.04, 0.08], speed: [1, 2.4], grav: -1.2, drag: 1.2, wobble: [0.3, 3.2], twinkle: 0.3, i0: 3.2, a0: 0.95, i1: 1.4, a1: 0, hemi: true }),
+  confetti: definePreset({ sprite: S.DOT, life: [1.2, 2.2], size0: [0.05, 0.09], size1: [0.04, 0.07], speed: [4, 11], grav: 6, drag: 1.8, rot: 1, rotVel: [-8, 8], twinkle: 0.5, i0: 3.6, a0: 1, i1: 1.4, a1: 0 }),
+  hexShard: definePreset({ sprite: S.HEX, life: [0.5, 0.9], size0: [0.16, 0.28], size1: [0.08, 0.16], speed: [2, 6], grav: 4, drag: 1, rot: 1, rotVel: [-6, 6], i0: 3, a0: 1, i1: 1.2, a1: 0 }),
+  drop: definePreset({ sprite: S.DROP, life: [0.6, 1.0], size0: [0.07, 0.12], size1: [0.05, 0.09], speed: [0.4, 1.6], grav: 9, drag: 0.2, i0: 2.4, a0: 1, i1: 1.2, a1: 0.6, hemi: true }),
+  firework: definePreset({ sprite: S.STREAK, life: [0.9, 1.5], size0: [0.07, 0.11], size1: [0.03, 0.05], speed: [5, 11], grav: 2.6, drag: 2.4, stretch: 0.07, twinkle: 0.4, i0: 4.5, a0: 1, i1: 1.2, a1: 0 }),
+  rune: definePreset({ sprite: S.SPARKLE, life: [0.6, 1.0], size0: [0.12, 0.2], size1: [0.04, 0.08], speed: [0.2, 0.8], grav: -1.2, drag: 1, twinkle: 0.6, rot: 1, i0: 4, a0: 1, i1: 1.6, a1: 0 }),
+};
