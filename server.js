@@ -371,6 +371,7 @@ export function startServer(options = {}) {
         }
       });
       const dur = performance.now() - t0;
+      if (dur > 12) console.log('SLOWTICK', dur.toFixed(1), stats.ticks);
       stats.ticks++;
       stats.tickMsSum += dur;
       if (dur > stats.tickMsMax) stats.tickMsMax = dur;
