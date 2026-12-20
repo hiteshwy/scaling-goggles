@@ -350,13 +350,6 @@ export function createGame(d) {
 
   // ------------------------------------------------------------------ casting
 
-  function canCastLocal(e, spell) {
-    if (game.sim === 'offline') return game.world.canCast(game.localId, spell.id);
-    if (!e.alive) return { ok: false, reason: 'dead' };
-    if (e.mana < spell.manaCost) return { ok: false, reason: 'mana' };
-    if ((e.cooldowns[spell.id] || 0) > 0.05) return { ok: false, reason: 'cooldown' };
-    return { ok: true };
-  }
 
   function computeAim(e) {
     const yaw = input.state.yaw;
@@ -389,7 +382,7 @@ export function createGame(d) {
       ui.toast('That spell is not available here.', 'warn');
       return;
     }
-    const can = canCastLocal(e, spell);
+    const can = game.sim === 'offline' ? game.world.canCast(game.localId, spell.id) : { ok: true };
     if (!can.ok) {
       ui.hud.showRune(result.runeId, spell.name, true);
       if (can.reason === 'mana') ui.toast('Not enough mana', 'warn');
@@ -398,7 +391,7 @@ export function createGame(d) {
     }
     computeAim(e);
     let r;
-    if (game.sim === 'net') { game.net.castSpell(spell.id, aim); r = { ok: true }; } else r = game.world.castSpell(game.localId, spell.id, aim);
+    if (game.sim === 'net') r = game.net.castSpell(spell.id, aim); else r = game.world.castSpell(game.localId, spell.id, aim);
     if (!r.ok) {
       if (r.reason === 'mana') ui.toast('Not enough mana', 'warn');
       else if (r.reason === 'cooldown') ui.toast('Still recharging', 'warn');
