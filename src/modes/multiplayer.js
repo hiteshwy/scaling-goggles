@@ -3,8 +3,6 @@
 import { bus as rootBus } from '../core/bus.js';
 import { settings } from '../core/save.js';
 
-const UNREACHABLE = 'Could not reach the game server. Check your connection or try again.';
-
 export function createMultiplayerMode() {
   let ctx = null;
   let net = null;
@@ -33,13 +31,9 @@ export function createMultiplayerMode() {
 
   async function connect() {
     if (!(await load()) || stopped) return;
-    if (net.connected) { status('connected', ''); return; }
-    status('connecting', '');
-    try {
-      await net.connect();
-    } catch (e) {
-      if (!stopped) status('error', e && e.message ? e.message : UNREACHABLE);
-    }
+    if (net.connected) { status('connected', 'Connected'); return; }
+    // The client announces connecting / error itself through net:status.
+    net.connect().catch(() => {});
   }
 
   function fillRows() {
@@ -129,6 +123,12 @@ export function createMultiplayerMode() {
     ctx.ui.showScreen('lobby');
   }
 
+  function onLeft(p) {
+    ctx.ui.toast((p && p.reason) || 'You left the room.', 'warn');
+    if (inMatch) ctx.endMode();
+    else if (ctx.ui.screen === 'lobby') ctx.ui.showScreen('mpMenu');
+  }
+
   function onStatus(s) {
     if (!inMatch || (s.state !== 'disconnected' && s.state !== 'error')) return;
     ctx.ui.toast('Disconnected from the server.', 'error');
@@ -148,6 +148,7 @@ export function createMultiplayerMode() {
       ctx.bus.on('m:roundEnd', onRoundEnd);
       ctx.bus.on('ui:restart', backToLobby);
       ctx.bus.on('net:status', onStatus);
+      ctx.bus.on('net:left', onLeft);
       ctx.bus.on('input:scoreboard', (p) => {
         scoreboardDown = !!p.down;
         if (!scoreboardDown) ctx.ui.hud.scoreboard(null);
