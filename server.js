@@ -121,9 +121,9 @@ export function startServer(options = {}) {
       rooms.forEach((r) => {
         players += r.players.size;
       });
-      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
       res.end(JSON.stringify({
-        ok: true, rooms: rooms.size, players, uptime: Math.round(process.uptime()),
+        ok: true, multiplayer: true, rooms: rooms.size, players, uptime: Math.round(process.uptime()),
         tickMs: stats.ticks ? +(stats.tickMsSum / stats.ticks).toFixed(3) : 0, tickMsMax: +stats.tickMsMax.toFixed(3),
         ticks: stats.ticks, snapBytes: stats.snapCount ? Math.round(stats.snapBytesSum / stats.snapCount) : 0, snapBytesMax: stats.snapBytesMax,
       }));

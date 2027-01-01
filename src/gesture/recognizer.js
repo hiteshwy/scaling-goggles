@@ -35,6 +35,28 @@ function flatLength(f) {
   return len;
 }
 
+// Low-pass a raw stroke by repeated [1 2 1] passes in the index domain (Gaussian-like, sigma = frac * point count).
+// Ends are mirrored about the end points so straight strokes stay straight and ends do not drift.
+function smoothFlat(f, frac) {
+  const n = f.length / 2;
+  const passes = Math.round(2 * Math.pow(frac * n, 2));
+  if (n < 5 || passes < 1) return f;
+  let a = Float64Array.from(f);
+  let b = new Float64Array(f.length);
+  for (let k = 0; k < Math.min(passes, 400); k++) {
+    for (let c = 0; c < 2; c++) {
+      for (let i = 0; i < n; i++) {
+        const p0 = i === 0 ? 2 * a[c] - a[2 + c] : a[2 * (i - 1) + c];
+        const p2 = i === n - 1 ? 2 * a[2 * i + c] - a[2 * (i - 1) + c] : a[2 * (i + 1) + c];
+        b[2 * i + c] = (p0 + 2 * a[2 * i + c] + p2) / 4;
+      }
+    }
+    b[0] = a[0]; b[1] = a[1]; b[2 * n - 2] = a[2 * n - 2]; b[2 * n - 1] = a[2 * n - 1];
+    const t = a; a = b; b = t;
+  }
+  return Array.from(a);
+}
+
 // Equidistant resample of a flat polyline into n points written to out[o...].
 function resampleFlat(f, n, out, o) {
   const len = flatLength(f);
@@ -131,6 +153,41 @@ function buildCloud(flats) {
     pts[2 * i + 1] = (pts[2 * i + 1] - cy) / s;
   }
   return { pts, w, h, nStrokes: kept.length, length: total };
+}
+
+// Rotate a centred cloud onto its principal axis and rescale so the longer side is 1 (angle-free line matching).
+function pcaAlign(pts) {
+  let sxx = 0;
+  let syy = 0;
+  let sxy = 0;
+  for (let i = 0; i < N; i++) {
+    sxx += pts[2 * i] * pts[2 * i];
+    syy += pts[2 * i + 1] * pts[2 * i + 1];
+    sxy += pts[2 * i] * pts[2 * i + 1];
+  }
+  const th = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+  const c = Math.cos(th);
+  const s = Math.sin(th);
+  const out = new Float64Array(N * 2);
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (let i = 0; i < N; i++) {
+    const x = pts[2 * i] * c + pts[2 * i + 1] * s;
+    const y = -pts[2 * i] * s + pts[2 * i + 1] * c;
+    out[2 * i] = x;
+    out[2 * i + 1] = y;
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  const w = maxX - minX;
+  const h = maxY - minY;
+  const k = Math.max(w, h) || 1;
+  for (let i = 0; i < 2 * N; i++) out[i] /= k;
+  return { pts: out, aspect: Math.min(w, h) / k };
 }
 
 function subsample(pts, m) {
@@ -269,7 +326,7 @@ function buildTemplateSpecs() {
   const specs = [];
   const add = (runeId, strokes, rots, squashes) => {
     for (const rot of rots) {
-      for (const [ratio, axis] of squashes) specs.push({ runeId, strokes: xform(strokes, rot, ratio, axis) });
+      for (const [ratio, axis] of squashes) specs.push({ runeId, rot, strokes: xform(strokes, rot, ratio, axis) });
     }
   };
   const R3 = [-12, 0, 12];
@@ -341,9 +398,11 @@ function buildTemplateSpecs() {
   for (const rot of [-14, 0, 14, 22, 36, 50]) add('star', RUNES.star.strokes, [rot], SOME);
   // swirl: S and its mirror, two sweeps
   const SW = [[1, 0], [0.8, 0], [0.8, 90], [0.65, 0]];
-  for (const sweep of [1.15, 1.4]) {
-    const top = arcPts(0.5, 0.29, 0.24, -0.15 * PI, -0.15 * PI - sweep * PI, 14);
-    const bot = arcPts(0.5, 0.74, 0.24, -0.5 * PI, -0.5 * PI + (sweep - 0.5) * PI, 14);
+  add('swirl', RUNES.swirl.strokes, [0], SW);
+  add('swirl', mirrorX(RUNES.swirl.strokes), [0], SW);
+  for (const sweep of [1.15, 1.35, 1.5]) {
+    const top = arcPts(0.5, 0.27, 0.23, -0.15 * PI, -0.15 * PI - sweep * PI, 14);
+    const bot = arcPts(0.5, 0.73, 0.23, -0.5 * PI, -0.5 * PI + (sweep - 0.5) * PI, 14);
     const s = [top.concat(bot.slice(1))];
     add('swirl', s, R3, SW);
     add('swirl', mirrorX(s), R3, SW);
@@ -369,6 +428,7 @@ function getTemplates() {
     if (!cloud) continue;
     TEMPLATES.push({
       runeId: spec.runeId,
+      rot: spec.rot,
       mid: subsample(cloud.pts, MID),
       coarse: subsample(cloud.pts, COARSE),
     });
@@ -383,6 +443,9 @@ const TRIM = 5;
 const SOFT_CORNER = 55 * D2R;
 const LEAD_CUTS = [0.04, 0.06, 0.08, 0.1, 0.12, 0.14, 0.17, 0.2, 0.23, 0.27, 0.31, 0.35, 0.4];
 const LEAD_TURN = 35 * D2R;
+const SMOOTH_LEVELS = [0.025, 0.05, 0.09, 0.14];
+const SMOOTH_PENALTY = 0.98;
+const CLEAN_SCORE = 0.9;
 const LEAD_PENALTY = 0.95;
 const LEAD_STRAIGHT = 0.96;
 
@@ -475,7 +538,7 @@ function computeFeatures(cloud) {
   const radRatio = Math.min(rA, rB) / Math.max(rA, rB, 1e-9);
   return {
     turn, at: Math.abs(turn), pos, neg, minPN: Math.min(pos, neg), sharp, soft, cross, gap, maxCorner, radRatio, polyErr,
-    aspect: Math.min(cloud.w, cloud.h) / Math.max(cloud.w, cloud.h),
+    aspect: pcaAlign(p).aspect,
   };
 }
 
@@ -503,7 +566,7 @@ const GATES = {
 // Distance -> 0..1 similarity.
 const D_PERFECT = 0.02;
 const D_ZERO = 0.14;
-const TOL = { circle: 1.5, spiral: 1.7 };
+const TOL = { circle: 1.5, spiral: 1.7, plus: 1.4 };
 
 function similarity(d, id) {
   const span = (D_ZERO - D_PERFECT) * (TOL[id] || 1);
@@ -517,10 +580,14 @@ function scoreCloud(cloud, feat) {
   const tpls = getTemplates();
   const coarse = subsample(cloud.pts, COARSE);
   const mid = subsample(cloud.pts, MID);
+  const pca = pcaAlign(cloud.pts).pts;
+  const pCoarse = subsample(pca, COARSE);
+  const pMid = subsample(pca, MID);
   const perRune = {};
   for (let t = 0; t < tpls.length; t++) {
     const tp = tpls[t];
-    const d = chamfer(coarse, tp.coarse, COARSE);
+    if (tp.runeId === 'line' && tp.rot) continue;
+    const d = chamfer(tp.runeId === 'line' ? pCoarse : coarse, tp.coarse, COARSE);
     const list = perRune[tp.runeId] || (perRune[tp.runeId] = []);
     list.push({ d, tp });
   }
@@ -531,7 +598,7 @@ function scoreCloud(cloud, feat) {
     list.sort((a, b) => a.d - b.d);
     let bd = Infinity;
     for (let i = 0; i < Math.min(4, list.length); i++) {
-      const d = chamfer(mid, list[i].tp.mid, MID);
+      const d = chamfer(id === 'line' ? pMid : mid, list[i].tp.mid, MID);
       if (d < bd) bd = d;
     }
     let gate = 1;
@@ -592,6 +659,14 @@ export function recognize(strokes, opts) {
   if (!cloud) return { runeId: null, score: 0, ok: false, reason: 'short', top3: [], length };
   const feat = cloud.nStrokes === 1 ? computeFeatures(cloud) : null;
   let result = toResult(scoreCloud(cloud, feat), length, thr, 1);
+  if (result.score >= CLEAN_SCORE) return result;
+  // Wobbly input: retry on progressively low-passed copies of the strokes, keep the most confident reading.
+  for (let k = 0; k < SMOOTH_LEVELS.length; k++) {
+    const c = buildCloud(flats.map((f) => smoothFlat(f, SMOOTH_LEVELS[k])));
+    if (!c) continue;
+    const r = toResult(scoreCloud(c, c.nStrokes === 1 ? computeFeatures(c) : null), length, thr, SMOOTH_PENALTY);
+    if (r.score > result.score) result = r;
+  }
   if (result.ok || !feat || flats.length !== 1) return result;
   for (let k = 0; k < LEAD_CUTS.length; k++) {
     const cut = length * LEAD_CUTS[k];

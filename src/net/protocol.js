@@ -37,7 +37,7 @@ export const LIMITS = {
   idleTicks: 6,
 };
 
-export const ROOM_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export const ROOM_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 
 export const SPELL_INDEX = SPELL_IDS;
 
