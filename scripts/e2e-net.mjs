@@ -50,7 +50,7 @@ const hook = () => {
   window.__lobby = null; window.__events = { cast: 0, damage: 0, hit: 0 };
   rd.bus.on('net:lobby', (l) => { window.__lobby = JSON.parse(JSON.stringify(l)); });
   window.__log = [];
-  for (const n of ['net:error', 'net:status', 'net:left']) rd.bus.on(n, (p) => window.__log.push(n + ' ' + JSON.stringify(p)));
+  for (const n of ['net:error', 'net:status', 'net:left', 'm:countdown', 'm:roundStart', 'm:roundEnd']) rd.bus.on(n, (p) => window.__log.push(n + ' ' + JSON.stringify(p)));
   rd.bus.on('w:cast', (p) => { if (p.casterId === window.__rd.game.localId || window.__watch === p.casterId) window.__events.cast++; });
   rd.bus.on('w:damage', () => { window.__events.damage++; });
 };
@@ -98,7 +98,7 @@ await sleep(1500);
 const before = await posOf(B, ids.a);
 await A.keyboard.down('KeyW');
 await waitFor(B, `(() => { const e = window.__rd.game.view.entities.get('${ids.a}'); return Math.hypot(e.pos.x - ${before.x}, e.pos.z - ${before.z}) > 0.5; })()`, 90000);
-console.log('  info A input', JSON.stringify(await A.evaluate(() => ({ mz: window.__rd.input.state.mz, en: window.__rd.input.enabled, focus: document.hasFocus(), vis: document.visibilityState, screen: window.__rd.ui.screen, paused: window.__rd.game.paused, t: performance.now() | 0 }))));
+console.log('  info A input', JSON.stringify(await A.evaluate(() => ({ mz: window.__rd.input.state.mz, en: window.__rd.input.enabled, focus: document.hasFocus(), vis: document.visibilityState, screen: window.__rd.ui.screen, paused: window.__rd.game.paused, log: window.__log.slice(-6), me: (() => { const g = window.__rd.game; const e = g.view.entities.get(g.localId); return e && { frozen: e.frozen, alive: e.alive, hp: e.hp }; })(), t: performance.now() | 0 }))));
 await A.keyboard.up('KeyW');
 await sleep(1500);
 await sleep(1500);

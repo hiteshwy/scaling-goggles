@@ -78,12 +78,17 @@ export function createLightning(ctx) {
         if (this.main[i]) this.main[i].alpha = (i === 0 ? 1 : 0.8) * Math.min(1, f * 1.4 + 0.15);
         for (let j = 0; j < 2; j++) if (this.br[j][i]) this.br[j][i].alpha = (i === 0 ? 0.9 : 0.6) * f;
       }
-      if (this.light) this.light.intensity = 26 * f;
+      if (this.light) this.light.intensity = 12 * f;
       return true;
     },
   }), 4);
 
   function strike(sid, fx, fy, fz, tx, ty, tz, casterLocal) {
+    if (casterLocal) {
+      const l = Math.sqrt((tx - fx) * (tx - fx) + (ty - fy) * (ty - fy) + (tz - fz) * (tz - fz)) || 1;
+      const k = Math.min(0.5, 2.2 / l);
+      fx += (tx - fx) * k; fy += (ty - fy) * k - 0.25 * k; fz += (tz - fz) * k;
+    }
     const s = ctx.style(sid);
     const it = pool.acquire();
     it.age = 0; it.nextFlick = 0; it.flick = 0;
