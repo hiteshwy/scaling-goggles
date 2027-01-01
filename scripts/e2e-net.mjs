@@ -64,7 +64,7 @@ const baseListeners = await A.evaluate(() => window.__rd.bus.listenerCount());
 // The menu emits 'connect' on open; the first action only starts the mode, so connect first like the real UI.
 await A.evaluate(() => { window.__rd.ui.showScreen('mpMenu'); window.__rd.bus.emit('ui:mp', { action: 'connect' }); });
 check('A connects', await waitFor(A, "window.__rd.game.modeId === 'mp' && window.__rd.ui.netStatus && window.__rd.ui.netStatus.state === 'connected'", 60000));
-await A.evaluate(() => window.__rd.bus.emit('ui:mp', { action: 'create', options: { mode: 'ffa' } }));
+await A.evaluate(() => window.__rd.bus.emit('ui:mp', { action: 'create', options: { mode: 'ffa', botFill: false } }));
 check('A reaches the lobby', await waitFor(A, "window.__lobby && window.__lobby.code && window.__rd.ui.screen === 'lobby'"));
 const code = await A.evaluate(() => window.__lobby.code);
 check('room code is 4 letters', /^[A-Z0-9]{4}$/.test(code), code);

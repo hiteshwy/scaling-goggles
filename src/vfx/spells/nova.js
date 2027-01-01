@@ -58,9 +58,9 @@ export function createNova(ctx) {
     stamps.ring(pos.x, pos.y, pos.z, it.R, it.dur * 1.2, s.b, s.a, 0.22, 0);
     stamps.ring(pos.x, pos.y, pos.z, it.R * 0.8, it.dur * 1.5, s.a, s.c, 0.35, 0.06);
     stamps.miasma(pos.x, pos.y, pos.z, it.R, it.dur, it.dur + LINGER, s.a, s.c);
-    P.emit(PR.flash, pos.x, pos.y + 0.5, pos.z, 0, 0, 0, 0, 1, s.b, s.a, 3, 1);
+    P.emit(PR.flash, pos.x, pos.y + 0.5, pos.z, 0, 0, 0, 0, 1, s.b, s.a, casterId === ctx.localId() ? 1 : 3, 1);
     P.ring(PR.dust, pos.x, pos.y + 0.1, pos.z, 0.6, 14, 6, 1, fume, fume, 1.4);
-    ctx.light(s.a, 12, it.R * 1.6, pos.x, pos.y + 0.8, pos.z, 0.6);
+    ctx.light(s.a, casterId === ctx.localId() ? 4 : 12, it.R * 1.6, pos.x, pos.y + 0.8, pos.z, 0.6);
     if (casterId !== ctx.localId()) ctx.fx.impact(spellId || 'poisonnova', pos.x, pos.y, pos.z, 0.7);
   }
 
