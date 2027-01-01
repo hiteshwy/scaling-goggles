@@ -67,6 +67,7 @@ export function createGame(d) {
   let flashV = 0;
   let lowHpV = 0;
   let drawModeV = 0;
+  let pulseT = 0;
   let rigShown = false;
   let fsRetry = false;
   let needLook = false;
@@ -388,6 +389,8 @@ export function createGame(d) {
     }
     const can = game.sim === 'offline' ? game.world.canCast(game.localId, spell.id) : { ok: true };
     if (!can.ok) {
+      bus.emit('fx:haptic', { pattern: [10, 30, 10] });
+      camCtl.addTrauma(0.08);
       ui.hud.showRune(result.runeId, spell.name, true);
       if (can.reason === 'mana') ui.toast('Not enough mana', 'warn');
       else if (can.reason === 'cooldown') ui.toast('Still recharging', 'warn');
@@ -420,10 +423,17 @@ export function createGame(d) {
     try { navigator.vibrate(p.pattern || p.ms || p); } catch (e) { /* unsupported */ }
   }
 
+  // Overlapping requests keep the strongest scale and the longest duration.
   function slowmo(scale, duration) {
     if (game.sim !== 'offline') return;
-    slowScale = scale;
-    slowUntil = clock + duration;
+    const until = clock + duration;
+    if (clock < slowUntil) {
+      slowScale = Math.min(slowScale, scale);
+      if (until > slowUntil) slowUntil = until;
+    } else {
+      slowScale = scale;
+      slowUntil = until;
+    }
   }
 
   sc.on('input:drawEnd', onDrawEnd);
@@ -446,7 +456,7 @@ export function createGame(d) {
       const a = p.amount;
       chromaV = Math.min(1, chromaV + Math.min(0.6, a / 50));
       camCtl.addTrauma(Math.min(0.5, a / 60));
-      if (a >= 8) bus.emit('fx:flash', { color: '#ff2a2a', alpha: Math.min(0.7, 0.2 + a / 70) });
+      if (a >= 8) bus.emit('fx:flash', { color: '#ff2a2a', alpha: Math.min(0.5, 0.12 + a / 120) });
       bus.emit('fx:haptic', { ms: Math.min(60, 15 + a) });
     } else if (p.sourceId === game.localId && !dot) {
       bus.emit('fx:haptic', { ms: 8 });
@@ -629,6 +639,7 @@ export function createGame(d) {
       const yaw = input.state.yaw;
       let pitch = input.state.pitch;
       if (pitch > PITCH_LIMIT) pitch = PITCH_LIMIT; else if (pitch < -PITCH_LIMIT) pitch = -PITCH_LIMIT;
+      camCtl.setDrawFocus(drawModeV);
       camCtl.follow(vdt > 0 ? vdt : dt, clock, e, px, py, pz, yaw, pitch, rig, view);
       rigState.moveSpeed = Math.sqrt(e.vel.x * e.vel.x + e.vel.z * e.vel.z);
       rigState.drawing = input.state.drawing;
@@ -656,6 +667,10 @@ export function createGame(d) {
     const lowTarget = e && e.alive && hpFrac < 0.3 ? (0.3 - hpFrac) / 0.3 : 0;
     lowHpV += (lowTarget - lowHpV) * (1 - Math.exp(-dt * 4));
     audio.setLowHp(lowHpV);
+    if (lowHpV > 0.2) {
+      pulseT -= dt;
+      if (pulseT <= 0) { pulseT = 1.05 - 0.5 * lowHpV; camCtl.kickFov(0.05 * lowHpV); camCtl.addTrauma(0.03 * lowHpV); }
+    } else pulseT = 0;
     audio.update(dt);
 
     // Screen effects consumed by gfx every render
@@ -699,14 +714,17 @@ export function createGame(d) {
       }
       return t;
     },
-    get clock() { return clock; },
-    get timeScale() { return timeScale; },
     dispose() {
       disposed = true;
       cancelAnimationFrame(raf);
       stopMode();
       sc.dispose();
     },
+  });
+  // Object.assign would freeze getters into plain values, so define them explicitly.
+  Object.defineProperties(game, {
+    clock: { get: () => clock, enumerable: true },
+    timeScale: { get: () => timeScale, enumerable: true },
   });
   return game;
 }

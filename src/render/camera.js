@@ -11,7 +11,7 @@ export function createCameraController({ gfx, settings }) {
   camera.rotation.order = 'YXZ';
   const s = {
     eyeY: 0, hasEye: false, trauma: 0, fovK: 0, fovV: 0, dip: 0, dipV: 0, wasGround: true, airVy: 0,
-    dead: 0, lastFov: 0, rigPush: 0, orbit: 0,
+    dead: 0, lastFov: 0, rigPush: 0, orbit: 0, focus: 0, kx: 0, kz: 0, hasKiller: false,
   };
   const ray = { origin: { x: 0, y: 0, z: 0 }, dir: { x: 0, y: 0, z: 0 } };
   let shakeSeed = 0;
@@ -19,6 +19,10 @@ export function createCameraController({ gfx, settings }) {
   const ctl = {
     addTrauma(a) { s.trauma = Math.min(1, s.trauma + a); },
     kickFov(k) { s.fovV += k * 28; },
+    /** Death camera turns toward the wizard who landed the killing blow. */
+    lookAtKiller(x, z) { s.kx = x; s.kz = z; s.hasKiller = true; },
+    /** 0..1 while the player is drawing a rune: the view narrows slightly. */
+    setDrawFocus(v) { s.focus = v; },
     /** Snap to the entity next frame (respawn / mode start) and clear transient effects. */
     reset() {
       s.hasEye = false;
@@ -28,6 +32,7 @@ export function createCameraController({ gfx, settings }) {
       s.dip = 0;
       s.dipV = 0;
       s.dead = 0;
+      s.hasKiller = false;
       s.rigPush = 0;
     },
 
@@ -78,12 +83,18 @@ export function createCameraController({ gfx, settings }) {
       const sr = Math.sin(shakeSeed * 1.1 + 5) * 0.05 * k;
 
       camera.position.set(px + Math.sin(shakeSeed * 2.1) * 0.02 * k, eyeY, pz + Math.cos(shakeSeed * 1.9) * 0.02 * k);
-      camera.rotation.set(pitch + sp - s.dead * 0.25, yaw + sy, sr + s.dead * 0.9);
+      let yawOut = yaw + sy;
+      if (s.hasKiller && s.dead > 0.01) {
+        let d = Math.atan2(px - s.kx, pz - s.kz) - yaw;
+        d -= TAU * Math.round(d / TAU);
+        yawOut += d * s.dead * 0.7;
+      }
+      camera.rotation.set(pitch + sp - s.dead * 0.25, yawOut, sr + s.dead * 0.9);
 
       // FOV spring back to the configured value.
       s.fovV += (-120 * s.fovK - 13 * s.fovV) * dt;
       s.fovK += s.fovV * dt;
-      const fov = settings.fov + Math.max(-12, Math.min(22, s.fovK));
+      const fov = settings.fov + Math.max(-12, Math.min(14, s.fovK)) - 5 * s.focus;
       if (Math.abs(fov - s.lastFov) > 0.01) { s.lastFov = fov; gfx.setFov(fov); }
 
       // Keep the hands out of walls: push the rig back along the view axis when something is close ahead.

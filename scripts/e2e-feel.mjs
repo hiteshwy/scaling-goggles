@@ -42,6 +42,7 @@ await page.evaluate(() => {
     'm:lastKill', 'm:countdown', 'm:roundStart', 'm:roundEnd', 'm:matchEnd', 'w:heal', 'w:shieldHit'];
   for (const n of names) rd.bus.on(n, (p) => {
     c.bus[n] = (c.bus[n] || 0) + 1;
+    if (n === 'fx:flash') c.bus['flash ' + p.color] = (c.bus['flash ' + p.color] || 0) + 1;
     if (n === 'w:damage' && p.targetId === rd.game.localId && p.kind !== 'dot') c.bus.localHit = (c.bus.localHit || 0) + 1;
     if (n === 'w:damage' && p.sourceId === rd.game.localId && p.targetId !== rd.game.localId) c.bus.localDealt = (c.bus.localDealt || 0) + 1;
   });
@@ -90,19 +91,41 @@ const pump = (sec) => page.evaluate((s) => {
 const t0 = Date.now();
 let shot = false;
 let sawDeadCam = false;
-while (Date.now() - t0 < 400000) {
+let idledDead = false;
+let killsIdled = 0;
+await page.evaluate(() => window.__rd.audio.unlock());
+while (Date.now() - t0 < 420000) {
   const adv = await pump(0.25);
   await sleep(180);
-  const st = await page.evaluate(() => ({
-    screen: window.__rd.ui.screen, f: window.__feel.bus, inMatch: window.__rd.game.sim,
-    me: window.__rd.game.localEntity && window.__rd.game.localEntity() && window.__rd.game.localEntity().alive,
-  }));
-  if (!shot && st.f['w:damage'] > 6 && st.f['w:cast'] > 2) {
-    await sleep(300);
+  const st = await page.evaluate(() => {
+    const rd = window.__rd; const g = rd.game; const me = g.localEntity();
+    let foeVis = false;
+    if (g.world) {
+      g.world.entities.forEach((e) => {
+        if (e.kind !== 'wizard' || e.id === g.localId || !e.alive) return;
+        const p = { x: e.pos.x, y: e.pos.y + 1.2, z: e.pos.z };
+        const cam = rd.gfx.camera;
+        const dx = p.x - cam.position.x, dz = p.z - cam.position.z;
+        const fx = -Math.sin(cam.rotation.y), fz = -Math.cos(cam.rotation.y);
+        const d = Math.hypot(dx, dz) || 1;
+        foeVis = foeVis || ((dx * fx + dz * fz) / d > 0.9 && d < 40);
+      });
+    }
+    return {
+      screen: rd.ui.screen, f: window.__feel.bus, me: me ? me.alive : null,
+      proj: g.world ? g.world.projectiles.size : 0, foeVis, hp: me ? me.hp : 0,
+    };
+  });
+  if (!shot && st.proj > 0 && st.foeVis && st.me && st.f['w:damage'] > 2) {
+    await sleep(250);
     await page.screenshot({ path: shotDir + '/botmatch.png' });
     shot = true;
   }
-  if (st.me === false) sawDeadCam = true;
+  if (st.me === false) {
+    sawDeadCam = true;
+    if (!idledDead) { idledDead = true; await sleep(4500); await page.screenshot({ path: shotDir + '/feel-dead.png' }); }
+  } else idledDead = false;
+  if (st.f['m:lastKill'] > killsIdled) { killsIdled = st.f['m:lastKill']; await sleep(3500); }
   if (st.screen === 'results' || st.f['m:matchEnd']) break;
   if (adv === 0 && st.screen !== 'none') break;
 }
@@ -118,6 +141,9 @@ check('match produced combat', B['w:cast'] > 3 && B['w:damage'] > 3, B);
 check('camera shake fired', B['fx:shake'] > 0);
 check('FOV kick fired', B['fx:fov'] > 0);
 check('screen flash fired', B['fx:flash'] > 0);
+check('red damage flash on being hit', !B.localHit || B['flash #ff2a2a'] > 0, B)
+check('FOV kick stays within the comfort cap', f.fovMax <= 80 + 15, f.fovMax)
+check('heartbeat played at low HP', f.maxLowHp < 0.2 || f.sounds.heartbeat > 0, { lowHp: f.maxLowHp, hb: f.sounds.heartbeat })
 check('chromatic aberration fired', B['fx:chroma'] > 0);
 check('haptics requested', B['fx:haptic'] > 0);
 check('hit marker shown when dealing damage', (f.dom.hitHit || 0) > 0 || (f.dom.hitKill || 0) > 0, { dealt: B.localDealt, dom: f.dom });

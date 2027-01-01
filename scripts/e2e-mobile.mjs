@@ -88,6 +88,7 @@ async function openPage(w, h, touch = true) {
   const page = await browser.newPage();
   await page.setViewport({ width: w, height: h, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch, isLandscape: w > h });
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') problems.push(m.type() + ': ' + m.text()); });
+  page.on('response', (r) => { if (r.status() >= 400 && !/favicon/.test(r.url())) problems.push('HTTP ' + r.status() + ' ' + r.url()); });
   page.on('pageerror', (e) => problems.push('pageerror: ' + (e.stack || e.message)));
   await page.goto(base + '/index.html', { waitUntil: 'load', timeout: 60000 });
   await page.waitForFunction('window.__runeDuelBooted === true', { timeout: 240000 });

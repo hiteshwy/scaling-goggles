@@ -25,6 +25,7 @@ export function createBlink(ctx) {
   const offBlink = bus.on('w:blink', (e) => {
     const s = ctx.style('blink');
     const f = e.from, t = e.to;
+    const me = e.id === ctx.localId();
     const cy = 1.0;
     // implosion at origin: motes spawned on a sphere flying inward
     const n = P.count(34);
@@ -61,16 +62,16 @@ export function createBlink(ctx) {
     }
     P.emit(PR.sparkle, f.x + dx * 0.5, f.y + cy + dy * 0.5, f.z + dz * 0.5, 0, 0, 0, 0, 14, s.b, s.a, 1, 2);
     // arrival
-    P.emit(PR.flash, t.x, t.y + cy, t.z, 0, 0, 0, 0, 1, s.b, s.a, 2.4, 1);
-    P.emit(PR.star, t.x, t.y + cy, t.z, 0, 0, 0, 0, 14, s.b, s.a, 1, 1);
+    P.emit(PR.flash, t.x, t.y + cy, t.z, 0, 0, 0, 0, 1, s.b, s.a, me ? 0.5 : 2.4, 1);
+    if (!me) P.emit(PR.star, t.x, t.y + cy, t.z, 0, 0, 0, 0, 14, s.b, s.a, 1, 1);
     P.emit(PR.spark, t.x, t.y + 0.2, t.z, 0, 1, 0, 1.2, 22, s.b, s.a, 1, 1);
     P.ring(PR.sparkle, t.x, t.y + 0.1, t.z, 0.8, 18, 3, 0.6, s.b, s.a, 1);
     stamps.ring(t.x, t.y, t.z, 3, 0.5, s.b, s.a, 0.3, 0);
     stamps.ring(t.x, t.y, t.z, 2, 0.4, s.a, s.c, 0.3, 0.08);
-    stamps.pillar(t.x, t.y, t.z, 0.7, 3.4, 0.5, s.a, s.b, 2.2, 2.4);
+    if (!me) stamps.pillar(t.x, t.y, t.z, 0.7, 3.4, 0.5, s.a, s.b, 2.2, 2.4);
     ctx.light(s.a, 12, 9, t.x, t.y + 1, t.z, 0.35);
-    if (e.id === ctx.localId()) {
-      ctx.fx.flash(s.hex.a, 0.35);
+    if (me) {
+      ctx.fx.flash(s.hex.a, 0.22);
       ctx.fx.chroma(0.5);
     } else ctx.fx.impact('blink', t.x, t.y, t.z, 0.4);
   });
