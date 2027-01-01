@@ -110,14 +110,14 @@ export function createLightning(ctx) {
         it.br[b][i] = t;
       }
     }
-    it.light = ctx.light(s.a, 26, 24, (fx + tx) * 0.5, (fy + ty) * 0.5 + 1, (fz + tz) * 0.5, 0);
+    it.light = ctx.light(s.a, 12, 24, (fx + tx) * 0.5, (fy + ty) * 0.5 + 1, (fz + tz) * 0.5, 0);
     it.regen();
     // impact + atmosphere
-    P.emit(PR.flash, tx, ty, tz, 0, 0, 0, 0, 1, core, s.a, 2.4, 1);
+    P.emit(PR.flash, tx, ty, tz, 0, 0, 0, 0, 1, core, s.a, 1.6, 1);
     P.emit(PR.spark, tx, ty, tz, 0, 0.4, 0, 1.4, 28, core, s.a, 1.1, 1.4);
     P.emit(PR.star, tx, ty, tz, 0, 0.4, 0, 1.4, 6, s.b, s.a, 1, 0.8);
     P.emit(PR.flash, fx, fy, fz, 0, 0, 0, 0, 1, core, s.a, 1.2, 1);
-    P.emit(PR.flash, tx, ty + 7, tz, 0, 0, 0, 0, 1, s.a, s.c, 15, 1);
+    P.emit(PR.flash, tx, ty + 4, tz, 0, 0, 0, 0, 1, s.a, s.c, 5, 1);
     for (let k = 0; k < 8; k++) {
       const q = Math.floor(Math.random() * MAIN_PTS) * 3;
       P.emit(PR.sparkle, mainPts[q], mainPts[q + 1], mainPts[q + 2], 0, 0, 0, 0, 1, core, s.a, 1.2, 1.5);

@@ -60,7 +60,7 @@ async function reset() {
     }
     const me = w.entities.get(window.__me);
     const foe = w.entities.get(window.__foe);
-    me.pos.x = 0; me.pos.z = 0; me.vel.x = 0; me.vel.z = 0; foe.pos.x = 0; foe.pos.z = -9; foe.pos.y = 0;
+    me.pos.x = 0; me.pos.z = 0; me.vel.x = 0; me.vel.z = 0; foe.pos.x = 4; foe.pos.z = -8; foe.yaw = Math.PI - Math.atan(0.5); w.zones.clear(); foe.pos.y = 0;
     window.__rd.input.setLook(0, 0);
   });
   await sleep(3500);
@@ -89,7 +89,7 @@ for (const id of list) {
   await reset();
   await run((sid) => {
     const w = window.__rd.game.world;
-    w.castSpell(window.__foe, sid, { dir: { x: 0, y: 0, z: 1 } });
+    w.castSpell(window.__foe, sid, { dir: { x: -0.447, y: 0, z: 0.894 } });
   }, id);
   await sleep(500); await shot(`incoming-${id}-a`);
   await sleep(1400); await shot(`incoming-${id}-b`);
