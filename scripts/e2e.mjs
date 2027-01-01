@@ -153,6 +153,7 @@ check('skipping the tutorial returns to the menu and saves progress',
   (await run(() => window.__rd.ui.screen)) === 'menu' && (await run(() => window.__rd.save.progress.tutorialDone)) === true);
 
 // ---- bot match to the results screen
+await run(() => { window.__rd.gfx.render = () => {}; });
 await run(() => {
   window.__ev = [];
   for (const t of ['m:roundStart', 'm:roundEnd', 'm:matchEnd']) window.__rd.bus.on(t, () => window.__ev.push(t));
@@ -170,6 +171,8 @@ for (let round = 0; round < 2; round++) {
 }
 const ended = await waitFor("window.__rd.ui.screen === 'results'", 90000);
 check('bot match reaches the results screen with stats', ended && (await run(() => document.querySelector('.s-results .rtable') !== null)));
+await run(() => { window.__rd.gfx.render = window.__gfxRender; });
+await sleep(1500);
 await shot('results');
 await run(() => window.__rd.bus.emit('ui:quit', {}));
 await waitFor("window.__rd.game.sim === 'none'", 20000);

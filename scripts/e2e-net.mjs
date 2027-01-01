@@ -98,6 +98,7 @@ await sleep(1500);
 const before = await posOf(B, ids.a);
 await A.keyboard.down('KeyW');
 await waitFor(B, `(() => { const e = window.__rd.game.view.entities.get('${ids.a}'); return Math.hypot(e.pos.x - ${before.x}, e.pos.z - ${before.z}) > 0.5; })()`, 90000);
+console.log('  info A input', JSON.stringify(await A.evaluate(() => ({ mz: window.__rd.input.state.mz, en: window.__rd.input.enabled, focus: document.hasFocus(), vis: document.visibilityState, screen: window.__rd.ui.screen, paused: window.__rd.game.paused, t: performance.now() | 0 }))));
 await A.keyboard.up('KeyW');
 await sleep(1500);
 await sleep(1500);
