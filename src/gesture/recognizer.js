@@ -446,6 +446,7 @@ const LEAD_TURN = 35 * D2R;
 const NOISY_RATIO = 1.2;
 const SMOOTH_LEVELS = [0.03, 0.06, 0.1, 0.15];
 const SMOOTH_PENALTY = 0.98;
+const SMOOTH_RUNES = ['circle', 'plus', 'line'];
 const CLEAN_SCORE = 0.9;
 const LEAD_PENALTY = 0.95;
 const LEAD_STRAIGHT = 0.96;
@@ -569,7 +570,7 @@ const GATES = {
   triangle: (f) => (1 - ramp(f.polyErr, 0.045, 0.085)) * ramp(f.soft, 1, 2) * (1 - ramp(f.soft, 3.5, 4.5)) * (1 - ramp(f.gap, 0.3, 0.55)) * ramp(f.at, 0.8 * PI, 1.2 * PI),
   star: (f) => (1 - ramp(f.polyErr, 0.05, 0.09)) * ramp(f.sharp, 2.5, 3.5) * ramp(f.cross, 1.5, 3) * ramp(f.at, 2.2 * PI, 2.9 * PI),
   vee: (f) => ramp(f.at, 0.3 * PI, 0.5 * PI) * (1 - ramp(f.at, 0.8 * PI, 1.0 * PI)) * (1 - ramp(f.sharp, 1.5, 2.5)) * ramp(f.gap, 0.25, 0.45) * ramp(f.maxCorner, 40 * D2R, 65 * D2R),
-  line: (f) => (1 - ramp(f.at, 0.6 * PI, 0.9 * PI)) * (1 - ramp(f.aspect, 0.4, 0.6)) * (1 - 0.4 * ramp(f.sharp, 0.5, 1.5)),
+  line: (f) => (1 - ramp(f.at, 0.45 * PI, 0.7 * PI)) * (1 - ramp(f.pos + f.neg, 0.7 * PI, 1.1 * PI)) * (1 - ramp(f.aspect, 0.28, 0.42)) * (1 - 0.4 * ramp(f.sharp, 0.5, 1.5)),
   zigzag: (f) => (1 - ramp(f.polyErr, 0.05, 0.09)) * ramp(f.sharp, 2, 3) * (1 - ramp(f.sharp, 5.5, 6.5)) * (1 - ramp(f.at, 1.0 * PI, 1.5 * PI)),
   bolt: (f) => (1 - ramp(f.polyErr, 0.05, 0.09)) * ramp(f.sharp, 1, 2) * (1 - ramp(f.sharp, 3.2, 4.2)) * (1 - ramp(f.at, 0.6 * PI, 1.1 * PI)),
   arrow: (f) => ramp(f.sharp, 1, 2) * (1 - ramp(f.sharp, 4.5, 5.5)),
@@ -680,7 +681,7 @@ export function recognize(strokes, opts) {
     const c = buildCloud(flats.map((f) => smoothFlat(f, levels[k])));
     if (!c) continue;
     const r = toResult(scoreCloud(c, c.nStrokes === 1 ? computeFeatures(c) : null), length, thr, SMOOTH_PENALTY);
-    if (r.score > result.score) result = r;
+    if (r.score > result.score && SMOOTH_RUNES.indexOf(r.top3[0].runeId) >= 0) result = r;
   }
   if (result.ok || !feat || flats.length !== 1) return result;
   for (let k = 0; k < LEAD_CUTS.length; k++) {
