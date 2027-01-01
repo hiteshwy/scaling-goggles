@@ -203,7 +203,7 @@ if (!args.includes('--no-touch')) {
   for (let k = 0; k <= 24; k++) { const a = k / 24 * Math.PI * 2; circle.push([333 + 70 * Math.cos(a), 170 + 70 * Math.sin(a)]); }
   const V = []; const Hh = [];
   for (let k = 0; k <= 10; k++) { V.push([333, 110 + 12 * k]); Hh.push([273 + 12 * k, 170]); }
-  const dump = () => page.evaluate(() => ({ c: window.__casts, r: window.__res }));
+  const dump = () => page.evaluate(() => ({ c: window.__casts, r: window.__res, drawing: window.__rd.input.state.drawing, strokes: window.__rd.gesture.strokeCount, ink: window.__rd.gesture.inkLength }));
 
   await castTap([circle]);
   check('touch: tap Cast + finger circle casts Fireball', await wait("window.__casts.includes('fireball')"), await dump());
