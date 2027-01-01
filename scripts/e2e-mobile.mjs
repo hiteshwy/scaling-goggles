@@ -189,7 +189,7 @@ if (!args.includes('--no-touch')) {
     });
     await sleep(200);
     if (process.env.DBG) console.log("drawing after tap", await page.evaluate(() => [window.__rd.input.state.drawing, window.__rd.input.enabled]));
-    for (const s of strokes) { await drawStroke(s, 1); await sleep(120); }
+    for (const s of strokes) { await drawStroke(s, 1); if (process.env.DBG) console.log("after stroke", await page.evaluate(() => [window.__rd.input.state.drawing, window.__rd.gesture.strokeCount, window.__rd.gesture.inkLength])); await sleep(120); }
   }
   // hold: keep Cast pressed while a second finger draws, then release Cast to cast.
   async function castHold(strokes) {
