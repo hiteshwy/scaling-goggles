@@ -166,64 +166,57 @@ if (!args.includes('--no-touch')) {
     window.__rd.bus.on('gesture:result', (r) => window.__res.push({ ok: r.ok, rune: r.runeId || r.rune, score: r.score, strokes: r.strokes && r.strokes.length, reason: r.reason }));
   });
   const cdp = await page.createCDPSession();
-  let id = 0;
   const tp = (x, y, i) => ({ x, y, id: i, radiusX: 4, radiusY: 4, force: 1 });
   const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
-  const center = async (sel) => page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel);
-  const wait = async (expr) => waitFor(page, expr, 15000);
+  const center = (sel) => page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel);
+  const wait = (expr) => waitFor(page, expr, 15000);
 
-  async function drawStroke(pts, fingerId) {
-    await touch('touchStart', [tp(pts[0][0], pts[0][1], fingerId)]);
-    for (let i = 1; i < pts.length; i++) { await touch('touchMove', [tp(pts[i][0], pts[i][1], fingerId)]); await sleep(35); }
-    await touch('touchEnd', []);
+  // Each event lists only the changed finger (puppeteer convention).
+  async function drawStroke(pts, fid) {
+    await touch('touchStart', [tp(pts[0][0], pts[0][1], fid)]);
+    for (let i = 1; i < pts.length; i++) { await touch('touchMove', [tp(pts[i][0], pts[i][1], fid)]); await sleep(35); }
+    const e = pts[pts.length - 1];
+    await touch('touchEnd', [tp(e[0], e[1], fid)]);
   }
-  async function castWith(strokes) {
+  // tap: press and release Cast quickly, then draw with a finger; the cast fires after the last lift.
+  async function castTap(strokes) {
     const [cx, cy] = await center('.rd-cast');
     await touch('touchStart', [tp(cx, cy, 9)]);
-    await sleep(250);
-    for (const s of strokes) { await drawStroke(s, 1); await sleep(150); }
+    await sleep(80);
+    await touch('touchEnd', [tp(cx, cy, 9)]);
     await sleep(200);
-    await touch('touchEnd', []);
+    for (const s of strokes) { await drawStroke(s, 1); await sleep(120); }
+  }
+  // hold: keep Cast pressed while a second finger draws, then release Cast to cast.
+  async function castHold(strokes) {
+    const [cx, cy] = await center('.rd-cast');
+    await touch('touchStart', [tp(cx, cy, 9)]);
+    await sleep(400);
+    for (const s of strokes) { await drawStroke(s, 1); await sleep(150); }
+    await touch('touchEnd', [tp(cx, cy, 9)]);
   }
   const circle = [];
   for (let k = 0; k <= 24; k++) { const a = k / 24 * Math.PI * 2; circle.push([333 + 70 * Math.cos(a), 170 + 70 * Math.sin(a)]); }
-
-  // Cast button held (finger 9) while second finger draws: touch ids via separate dispatches need multi-point events.
-  async function castMulti(strokes) {
-    const [cx, cy] = await center('.rd-cast');
-    await touch('touchStart', [tp(cx, cy, 9)]);
-    await sleep(300);
-    for (const s of strokes) {
-      const hold = tp(cx, cy, 9);
-      await touch('touchStart', [hold, tp(s[0][0], s[0][1], 1)]);
-      for (let i = 1; i < s.length; i++) { await touch('touchMove', [hold, tp(s[i][0], s[i][1], 1)]); await sleep(35); }
-      await touch('touchEnd', [hold]);
-      await sleep(150);
-    }
-    await sleep(300);
-    await touch('touchEnd', []);
-  }
-
-  const drawing = await page.evaluate(() => window.__rd.input.state && window.__rd.input.state.drawing);
-  await castMulti([circle]);
-  check('touch: Cast + circle casts Fireball', await wait("window.__casts.includes('fireball')"), await page.evaluate(() => window.__casts));
-  await page.screenshot({ path: '.shots/mobile-touch-fireball.png' });
-  await sleep(1500);
   const V = []; const Hh = [];
   for (let k = 0; k <= 10; k++) { V.push([333, 110 + 12 * k]); Hh.push([273 + 12 * k, 170]); }
-  await page.evaluate(() => { window.__casts.length = 0; });
-  await castMulti([V, Hh]);
-  check('touch: Cast + two-stroke plus casts Heal', await wait("window.__casts.includes('heal')"), await page.evaluate(() => ({ c: window.__casts, r: window.__res })));
+  const dump = () => page.evaluate(() => ({ c: window.__casts, r: window.__res }));
 
-  // joystick moves the player
-  const pos = () => page.evaluate(() => { const e = window.__rd.game.world.entities; for (const v of e.values()) if (v.id === window.__rd.game.myId || v.isLocal) return [v.x, v.z, v.pos && v.pos.x, v.pos && v.pos.z]; return null; });
-  const camPos = () => page.evaluate(() => { const c = window.__rd.game.camera || (window.__rd.game.view && window.__rd.game.view.camera); return c ? [c.position.x, c.position.z] : null; });
+  await castTap([circle]);
+  check('touch: tap Cast + finger circle casts Fireball', await wait("window.__casts.includes('fireball')"), await dump());
+  await page.screenshot({ path: '.shots/mobile-touch-fireball.png' });
+  await sleep(2500);
+  await page.evaluate(() => { window.__casts.length = 0; window.__res.length = 0; });
+  await castHold([V, Hh]);
+  check('touch: hold Cast + two-stroke plus casts Heal', await wait("window.__casts.includes('heal')"), await dump());
+  await sleep(1500);
+
+  const camPos = () => page.evaluate(() => { const g = window.__rd.game; const e = g.view && g.view.entities.get(g.localId); return e ? [e.x !== undefined ? e.x : e.pos.x, e.z !== undefined ? e.z : e.pos.z] : null; });
   const p0 = await camPos();
   await touch('touchStart', [tp(90, 290, 3)]);
   for (let k = 1; k <= 12; k++) { await touch('touchMove', [tp(90, 290 - k * 6, 3)]); await sleep(120); }
   await sleep(1500);
   const p1 = await camPos();
-  await touch('touchEnd', []);
+  await touch('touchEnd', [tp(90, 218, 3)]);
   const moved = p0 && p1 ? Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) : -1;
   check('touch: joystick moves the player', moved > 0.3, { p0, p1, moved });
   await page.close();

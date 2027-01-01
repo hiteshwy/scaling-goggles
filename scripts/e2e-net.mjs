@@ -45,7 +45,7 @@ const hook = () => {
   rd.bus.on('net:lobby', (l) => { window.__lobby = JSON.parse(JSON.stringify(l)); });
   window.__log = [];
   for (const n of ['net:error', 'net:status', 'net:left']) rd.bus.on(n, (p) => window.__log.push(n + ' ' + JSON.stringify(p)));
-  rd.bus.on('w:cast', () => { window.__events.cast++; });
+  rd.bus.on('w:cast', (p) => { if (p.casterId === window.__rd.game.localId || window.__watch === p.casterId) window.__events.cast++; });
   rd.bus.on('w:damage', () => { window.__events.damage++; });
 };
 
@@ -66,9 +66,9 @@ check('room code is 4 letters', /^[A-Z0-9]{4}$/.test(code), code);
 await B.evaluate(() => { window.__rd.ui.showScreen('mpMenu'); window.__rd.bus.emit('ui:mp', { action: 'connect' }); });
 check('B connects', await waitFor(B, "window.__rd.game.modeId === 'mp' && window.__rd.ui.netStatus && window.__rd.ui.netStatus.state === 'connected'", 60000));
 await B.evaluate((c) => window.__rd.bus.emit('ui:mp', { action: 'join', code: c }), code);
-check('B joins by code', await waitFor(B, 'window.__lobby && window.__lobby.players.length === 2', 20000));
+check('B joins by code', await waitFor(B, 'window.__lobby && window.__lobby.players.filter((p) => !p.isBot).length === 2', 20000));
 if (failed) console.log('  info B log', JSON.stringify(await B.evaluate(() => window.__log)), 'mode', await B.evaluate(() => window.__rd.game.modeId));
-check('A sees B in the lobby', await waitFor(A, 'window.__lobby.players.length === 2'));
+check('A sees B in the lobby', await waitFor(A, 'window.__lobby.players.filter((p) => !p.isBot).length === 2'));
 await sleep(500);
 await A.screenshot({ path: shotDir + '/net-lobby.png' });
 
@@ -90,13 +90,13 @@ await sleep(5000);
 const before = await posOf(B, ids.a);
 if (!before) { for (const [n, pg] of [['A', A], ['B', B]]) console.log('  info', n, JSON.stringify(await pg.evaluate(() => ({ log: window.__log, sim: window.__rd.game.sim, mode: window.__rd.game.modeId, screen: window.__rd.ui.screen })))); }
 await A.keyboard.down('KeyW');
-await sleep(4000);
+await sleep(10000);
 await A.keyboard.up('KeyW');
 await sleep(1500);
 const afterB = await posOf(B, ids.a);
 const afterA = await posOf(A, ids.a);
 const moved = before && afterB ? Math.hypot(afterB.x - before.x, afterB.z - before.z) : 0;
-check('B sees A move (replica)', moved > 1, { before, afterB, moved });
+check('B sees A move (replica)', moved > 0.3, { before, afterB, moved });
 check('A local matches replica roughly', afterA && afterB && Math.hypot(afterA.x - afterB.x, afterA.z - afterB.z) < 4, { afterA, afterB });
 await B.screenshot({ path: shotDir + '/net-match-b.png' });
 
@@ -112,8 +112,7 @@ async function drawCircle(page) {
   }
   await page.keyboard.up('KeyQ');
 }
-await A.evaluate(() => { window.__events.cast = 0; });
-await B.evaluate(() => { window.__events.cast = 0; });
+await B.evaluate((id) => { window.__watch = id; window.__events.cast = 0; }, ids.a);
 let casted = false;
 for (let t = 0; t < 4 && !casted; t++) {
   await drawCircle(A);

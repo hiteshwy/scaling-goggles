@@ -148,7 +148,7 @@ export function createEntityFx(ctx, shields) {
       P.emit(PR.leaf, camPos.x, ground.y + 0.2, camPos.z, 0, 1, 0, 0.8, 10, s.a, s.c, 1, 1.4);
     }
     P.ring(PR.sparkle, ground.x, ground.y + 0.1, ground.z, 0.8, 16, 1.4, 1.6, s.b, s.a, 1);
-    ctx.light(s.a, local ? 1.8 : 6, 7, ground.x, ground.y + 1.2, ground.z, 0.6);
+    ctx.light(s.a, local ? 0.9 : 6, 7, ground.x, ground.y + 1.2, ground.z, 0.6);
   });
 
   return {

@@ -64,10 +64,10 @@ async function drawWithMouse(strokes) {
 }
 
 // ---- stroke generators: absolute points -> rounded movement deltas
-function toDeltas(abs) {
+function toDeltas(abs, from = [0, 0]) {
   const out = [];
-  let px = 0;
-  let py = 0;
+  let px = from[0];
+  let py = from[1];
   for (const [x, y] of abs) {
     const rx = Math.round(x);
     const ry = Math.round(y);
@@ -94,10 +94,12 @@ function circleAbs(R, o = {}) {
 }
 const seg = (x0, y0, x1, y1, n, jitter) => Array.from({ length: n + 1 }, (_, i) => [
   x0 + ((x1 - x0) * i) / n + (rnd() - 0.5) * jitter, y0 + ((y1 - y0) * i) / n + (rnd() - 0.5) * jitter]);
-const plusTwo = (S, tilt, jitter) => [
-  toDeltas(rot(seg(0, -S, 0, S, 16, jitter), tilt)),
-  toDeltas(rot(seg(-S, 0, S, 0, 16, jitter), tilt)),
-];
+const plusTwo = (S, tilt, jitter) => {
+  const a = rot(seg(0, -S, 0, S, 16, jitter), tilt);
+  const b = rot(seg(-S, 0, S, 0, 16, jitter), tilt);
+  const end = a[a.length - 1];
+  return [toDeltas(a), toDeltas(b, [Math.round(end[0]), Math.round(end[1])])];
+};
 const plusOne = (S, tilt, jitter) => [toDeltas(rot([
   ...seg(0, -S, 0, S, 14, jitter), ...seg(0, S, 0, 0, 7, jitter).slice(1), ...seg(0, 0, -S, 0, 7, jitter).slice(1), ...seg(-S, 0, S, 0, 14, jitter).slice(1)], tilt))];
 const line = (L, tilt, jitter) => [toDeltas(rot(seg(-L / 2, 0, L / 2, 0, 20, jitter), tilt))];

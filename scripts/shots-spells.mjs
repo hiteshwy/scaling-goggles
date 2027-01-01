@@ -63,7 +63,9 @@ async function reset() {
     me.pos.x = 0; me.pos.z = 0; me.vel.x = 0; me.vel.z = 0; foe.pos.x = 0; foe.pos.z = -9; foe.pos.y = 0;
     window.__rd.input.setLook(0, 0);
   });
-  await sleep(600);
+  await sleep(3500);
+  await run(() => { const w = window.__rd.game.world; for (const e of w.entities.values()) { e.hp = e.maxHp; e.burnTime = 0; e.poisonTime = 0; } window.__rd.vfx.clear(); });
+  await sleep(500);
 }
 const shot = async (name) => {
   for (let i = 0; i < 3; i++) {
