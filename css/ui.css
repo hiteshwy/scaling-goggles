@@ -301,7 +301,7 @@
 .ui .cel-sub { margin-top: .3em; font-size: .9em; color: #d9ccff; }
 .ui .sparks { position: absolute; left: 50%; top: 40%; width: 0; height: 0; pointer-events: none; }
 .ui .spark { position: absolute; left: 0; top: 0; width: .5em; height: .5em; margin: -.25em; border-radius: 50%; background: var(--c2); box-shadow: 0 0 .8em .1em var(--c); animation: sparkOut 1.6s ease-out infinite; animation-delay: var(--d); transform: rotate(var(--a)) translateY(0); opacity: 0; }
-.ui .rotate-hint { display: none; position: absolute; inset: 0; z-index: 80; place-items: center; background: rgba(10, 6, 32, .88); pointer-events: none; }
+.ui .rotate-hint { display: none; position: absolute; inset: 0; z-index: 80; place-items: center; background: rgba(10, 6, 32, .97); pointer-events: auto; }
 .ui .rot-card { display: flex; flex-direction: column; align-items: center; gap: .6em; padding: 1.4em; text-align: center; max-width: 80vw; font-size: 1.2em; }
 .ui .rot-card b { font: 700 1.3em var(--serif); color: var(--gold); letter-spacing: .08em; }
 .ui .rot-ico { width: 5em; height: 5em; fill: none; stroke: var(--cyan); stroke-width: 2.4; stroke-linecap: round; animation: rotHint 2.4s ease-in-out infinite; filter: drop-shadow(0 0 .4em var(--cyan)); }
@@ -622,3 +622,4 @@
   .ui .sl { padding: .1em 0; }
   .ui .range { height: 34px; }
 }
+.ui .guide .g-rune:empty { display: none; }

@@ -14,7 +14,7 @@ const MORPH_N = 72;
 const GHOST_TAIL_N = 30;
 const GHOST_TRAVEL = 2.1;
 const GHOST_HOLD = 1.0;
-const SNAP_TIME = 0.95;
+const SNAP_TIME = 0.8;
 const FIZZLE_TIME = 0.9;
 const TAPER_PX = 70;
 const TAU = Math.PI * 2;
@@ -185,7 +185,7 @@ export function createGesture({ layer, bus }) {
   // ---- resolve (snap / fizzle) animation
   const res = {
     on: false, kind: 0, t: 0, dur: 1, morph: false, pal: palNeutral, burst: false,
-    cx: 0, cy: 0, size: 100, strokes: 0,
+    cx: 0, cy: 0, size: 100, strokes: 0, round: true,
   };
   const morphFrom = new Float32Array(MORPH_N * 2);
   const morphTo = new Float32Array(MORPH_N * 2);
@@ -442,6 +442,7 @@ export function createGesture({ layer, bus }) {
       res.cx = (minX + maxX) / 2;
       res.cy = (minY + maxY) / 2;
       res.size = Math.max(short() * 0.2, Math.max(maxX - minX, maxY - minY));
+      res.round = Math.min(maxX - minX, maxY - minY) > 0.5 * Math.max(maxX - minX, maxY - minY);
       res.t = 0;
       res.burst = false;
       res.strokes = strokeCount;
@@ -488,17 +489,17 @@ export function createGesture({ layer, bus }) {
     const pal = res.pal;
     const cx = res.cx;
     const cy = res.cy;
-    spawn(cx, cy, 0, 0, 0.45, res.size * 1.5, 1, pal.id, 0.55);
+    spawn(cx, cy, 0, 0, 0.4, Math.min(res.size * 1.5, short() * 0.3), 1, pal.id, res.round ? 0.5 : 0.3);
     for (let s = 0; s < canonCount; s++) {
-      for (let k = 0; k < MORPH_N; k += 3) {
+      for (let k = 0; k < MORPH_N; k += 4) {
         const x = canonX[s][k];
         const y = canonY[s][k];
         const dx = x - cx;
         const dy = y - cy;
         const d = Math.hypot(dx, dy) || 1;
-        const v = 50 + Math.random() * 140;
-        spawn(x, y, (dx / d) * v + (Math.random() - 0.5) * 40, (dy / d) * v + (Math.random() - 0.5) * 40 - 20,
-          0.55 + Math.random() * 0.6, (8 + Math.random() * 12) * sc(), 0, pal.id);
+        const v = 30 + Math.random() * 90;
+        spawn(x, y, (dx / d) * v * 0.5 + (Math.random() - 0.5) * 50, (dy / d) * v * 0.5 + (Math.random() - 0.5) * 50 - 35,
+          0.4 + Math.random() * 0.4, (5 + Math.random() * 7) * sc(), 0, pal.id);
       }
     }
   }
@@ -544,7 +545,7 @@ export function createGesture({ layer, bus }) {
   }
 
   // Draw the ribbon currently in sx/sy/sa (n points). taper: px over which the start grows from nothing.
-  function drawRibbon(n, baseW, taper, pal, alpha, phase) {
+  function drawRibbon(n, baseW, taper, pal, alpha, phase, tail) {
     if (n < 2) return;
     for (let i = 0; i < n; i++) {
       const a = i > 0 ? i - 1 : 0;
@@ -559,6 +560,10 @@ export function createGesture({ layer, bus }) {
       if (taper > 0) {
         const t = sa[i] / taper;
         w *= t >= 1 ? 1 : 0.12 + 0.88 * easeOutCubic(t);
+      }
+      if (tail > 0) {
+        const t2 = (sa[n - 1] - sa[i]) / tail;
+        w *= t2 >= 1 ? 1 : 0.08 + 0.92 * easeOutCubic(t2);
       }
       w *= 1 + 0.1 * Math.sin(sa[i] * 0.09 - phase * 9);
       pw[i] = w * 0.5;
@@ -781,8 +786,13 @@ export function createGesture({ layer, bus }) {
           sa[n] = n === 0 ? 0 : sa[n - 1] + Math.hypot(sx[n] - sx[n - 1], sy[n] - sy[n - 1]);
           n++;
         }
-        drawRibbon(n, (7 + 3 * Math.sin(morphT * Math.PI)) * sc(), 0, palNeutral, fade * (1 - morphT), clock);
-        drawRibbon(n, (7 + 3 * Math.sin(morphT * Math.PI)) * sc(), 0, pal, fade * (0.35 + 0.65 * morphT), clock);
+        const mw = (4.2 + 1.6 * Math.sin(morphT * Math.PI)) * sc();
+        const tl = sa[n - 1] * 0.22;
+        drawRibbon(n, mw, tl, palNeutral, fade * (1 - morphT), clock, tl);
+        drawRibbon(n, mw, tl, pal, fade * (0.3 + 0.7 * morphT), clock, tl);
+        // a bright spark runs along the snapped stroke
+        const hi = Math.min(n - 1, Math.floor(morphT * (n - 1)));
+        if (fade > 0) drawOrb(sx[hi], sy[hi], 9 * sc(), pal, fade * (1 - morphT * 0.6), clock * 6);
       } else {
         // crossfade: the ink dims while the clean rune is traced in the spell colour
         drawInk(fade * (1 - morphT * 0.8), palNeutral, clock);
@@ -796,11 +806,12 @@ export function createGesture({ layer, bus }) {
             sa[n] = n === 0 ? 0 : sa[n - 1] + Math.hypot(sx[n] - sx[n - 1], sy[n] - sy[n - 1]);
             n++;
           }
-          drawRibbon(n, 8 * sc(), 0, pal, fade, clock);
+          const tl = sa[n - 1] * 0.22;
+          drawRibbon(n, 5 * sc(), tl, pal, fade, clock, tl);
         }
       }
       // expanding ring
-      if (t > 0.3) {
+      if (t > 0.3 && res.round) {
         const rt = clamp01((t - 0.3) / 0.6);
         ctx.globalAlpha = (1 - rt) * 0.6;
         ctx.strokeStyle = pal.mid;

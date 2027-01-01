@@ -204,14 +204,14 @@ export function createWizardFactory(kit) {
     staff: keep(staffGeo()),
     crystal: keep(crystalGeoW()),
   };
-  const fixedMat = kit.toon({ rimStrength: 0.3 });
+  const fixedMat = kit.toon({ rimStrength: 0.5 });
   const eyesMat = kit.glowVC();
 
   function build({ color = '#3f5bd8', accent = '#7fe7ff' } = {}) {
     const group = new THREE.Group();
     group.name = 'wizard';
     group.scale.setScalar(S);
-    const tint = kit.clothToon({ sway: 0.22, swayFrom: 1.0, swayTo: 0.1, rimStrength: 0.3, rimColor: '#ffd9a8' }, {});
+    const tint = kit.clothToon({ sway: 0.22, swayFrom: 1.0, swayTo: 0.1, rimStrength: 0.62, rimPower: 2.0, rimColor: '#ffc98f' }, {});
     tint.color.set(color);
     const crystalMat = kit.glowVC();
     const accentCol = new THREE.Color(accent);

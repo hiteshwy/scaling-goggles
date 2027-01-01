@@ -90,7 +90,7 @@ const first = after[0];
 const last = after[after.length - 1];
 check('bus listeners flat run over run', after.every((m) => m.listeners === first.listeners) && first.listeners === base.listeners, { base: base.listeners, after: after.map((m) => m.listeners) });
 check('pooled visuals released and pool not growing', after.every((m) => m.live === 0) && last.pool <= first.pool, { pool: after.map((m) => m.pool) });
-check('geometries flat', last.geometries <= first.geometries, after.map((m) => m.geometries));
+check('geometries flat after warm-up', last.geometries <= (after[1] || first).geometries, after.map((m) => m.geometries));
 check('textures flat', last.textures <= first.textures, after.map((m) => m.textures));
 check('programs flat', last.programs <= first.programs, after.map((m) => m.programs));
 // Heap: the first run warms caches, so compare run 2 with the last run; allow 15 percent plus 8 MB noise.

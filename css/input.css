@@ -142,3 +142,8 @@
 @media (prefers-reduced-motion: reduce) {
   .rd-cast, .drawing .rd-cast { animation: none; }
 }
+
+/* portrait shows the rotate hint: no controls bleeding through it */
+@media (orientation: portrait) {
+  .rd-touch { display: none !important; }
+}
