@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<canvas id="c"></canvas>
+<script type="importmap">{"imports":{"three":"../vendor/three/build/three.module.js","three/addons/":"../vendor/three/addons/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c') });
+r.setSize(400, 300);
+const s = new THREE.Scene();
+const c = new THREE.PerspectiveCamera(60, 4 / 3, 0.1, 100);
+c.position.z = 3;
+s.add(new THREE.Mesh(new THREE.TorusKnotGeometry(), new THREE.MeshNormalMaterial()));
+r.render(s, c);
+window.ok = r.capabilities.isWebGL2;
+</script>

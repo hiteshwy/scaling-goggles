@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>perf harness</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<style>
+  html, body { margin: 0; height: 100%; background: linear-gradient(180deg, #141035, #3a4a9c 70%, #5b3fa8); color: #f3e4c0;
+    font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace; touch-action: none; }
+  #log { position: fixed; left: 12px; top: 12px; right: 12px; max-height: 60%; overflow: hidden; white-space: pre-wrap; }
+  button { font: inherit; margin-right: 6px; }
+  #ctl { position: fixed; right: 12px; top: 12px; }
+</style>
+</head>
+<body>
+<div id="ctl">
+  <button id="light">light load</button><button id="heavy">heavy load</button>
+  <button id="fixed">fixed: low</button><button id="auto">auto</button>
+</div>
+<pre id="log"></pre>
+<script type="module">
+import { bus } from '../src/core/bus.js';
+import { createPerf } from '../src/perf/index.js';
+
+// Mock gfx: the "cost" of a frame is burned on the main thread so rAF times reflect the load.
+const mock = {
+  tier: 'high', res: 1,
+  setQuality(t) { this.tier = t; },
+  setResolutionScale(s) { this.res = s; },
+  info() { return { drawCalls: 140 + Math.round(this.res * 20), triangles: 310000 * this.res, geometries: 80, textures: 12 }; },
+};
+const settings = { quality: 'auto', showFps: true };
+const cost = { low: 0.5, medium: 0.75, high: 1 };
+let load = 4;
+
+const logEl = document.getElementById('log');
+const lines = [];
+function log(s) { lines.push(s); if (lines.length > 14) lines.shift(); logEl.textContent = lines.join('\n'); }
+
+bus.on('perf:quality', (e) => log(performance.now().toFixed(0) + ' ms  perf:quality ' + e.tier + ' x' + e.resScale));
+const perf = createPerf({ gfx: mock, bus, settings, onQuality: (t) => log('onQuality(' + t + ')') });
+window.perf = perf; window.mock = mock; window.setLoad = (v) => { load = v; };
+log('harness ready, auto quality, load ' + load + ' ms');
+
+document.getElementById('light').onclick = () => { load = 4; log('load 4 ms'); };
+document.getElementById('heavy').onclick = () => { load = 30; log('load 30 ms'); };
+document.getElementById('fixed').onclick = () => bus.emit('settings:changed', { key: 'quality', value: 'low' });
+document.getElementById('auto').onclick = () => bus.emit('settings:changed', { key: 'quality', value: 'auto' });
+
+let last = performance.now();
+function frame(now) {
+  const dt = now - last; last = now;
+  const burn = load * cost[mock.tier] * mock.res * mock.res;
+  const end = performance.now() + burn;
+  while (performance.now() < end) { /* simulated render cost */ }
+  perf.frame(dt);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
