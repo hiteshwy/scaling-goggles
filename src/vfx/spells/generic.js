@@ -97,9 +97,11 @@ export function createGeneric(ctx) {
     const ent = ctx.entity(e.id);
     ctx.colorOf(ent && ent.color ? ent.color : '#ffcf5c', robe);
     gold.r = 1; gold.g = 0.82; gold.b = 0.4;
-    stamps.pillar(p.x, p.y, p.z, 0.8, 9, 0.9, gold, white, 2.6, 1.8);
     stamps.ring(p.x, p.y, p.z, 2.6, 0.6, gold, robe, 0.3, 0);
     P.ring(PR.sparkle, p.x, p.y + 0.1, p.z, 0.9, 16, 0.6, 3, gold, white, 1);
+    // The camera sits inside the local player's pillar, which would white out the whole view.
+    if (e.id === ctx.localId()) return;
+    stamps.pillar(p.x, p.y, p.z, 0.8, 9, 0.9, gold, white, 2.6, 1.8);
     P.emit(PR.glow, p.x, p.y + 1, p.z, 0, 0, 0, 0, 2, gold, robe, 3, 1);
     ctx.light(gold, 8, 8, p.x, p.y + 1, p.z, 0.7);
   });
