@@ -77,32 +77,29 @@ function applyState(e, d) {
   }
 }
 
-function loadSocketIo(url) {
-  if (typeof globalThis.io === 'function') return Promise.resolve(globalThis.io);
-  if (typeof document === 'undefined') return Promise.reject(new Error(UNREACHABLE));
-  return new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    const timer = setTimeout(() => fail(), CONNECT_TIMEOUT_MS);
-    const done = () => {
-      clearTimeout(timer);
-      script.onload = null;
-      script.onerror = null;
-    };
-    const fail = () => {
-      done();
-      script.remove();
-      reject(new Error(UNREACHABLE));
-    };
-    script.onload = () => {
-      done();
-      if (typeof globalThis.io === 'function') resolve(globalThis.io);
-      else reject(new Error(UNREACHABLE));
-    };
-    script.onerror = fail;
-    script.src = url + '/socket.io/socket.io.js';
-    script.async = true;
-    document.head.appendChild(script);
-  });
+async function loadSocketIo(url) {
+  if (typeof globalThis.io === 'function') return globalThis.io;
+  if (typeof document === 'undefined' || typeof fetch !== 'function') throw new Error(UNREACHABLE);
+  // Probe first so a static host without a game server never triggers a failing script or socket request.
+  let info = null;
+  try {
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = setTimeout(() => ctl && ctl.abort(), CONNECT_TIMEOUT_MS);
+    const res = await fetch(url + '/healthz', { cache: 'no-store', signal: ctl ? ctl.signal : undefined });
+    clearTimeout(timer);
+    if (res.ok) info = await res.json();
+  } catch {
+    info = null;
+  }
+  if (!info || info.multiplayer === false) throw new Error(UNREACHABLE);
+  try {
+    const mod = await import('../../vendor/socket.io/socket.io.esm.min.js');
+    const io = mod.io || mod.default;
+    if (typeof io !== 'function') throw new Error('no io');
+    return io;
+  } catch {
+    throw new Error(UNREACHABLE);
+  }
 }
 
 export function createNetClient({ bus, settings }) {

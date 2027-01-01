@@ -29,8 +29,9 @@ function star5() {
 
 function sCurve() {
   // A flowing "S" / gust of wind: two opposing arcs.
-  const top = arc(0.5, 0.29, 0.24, -0.15 * Math.PI, -1.5 * Math.PI, 14);
-  const bottom = arc(0.5, 0.74, 0.24, -0.5 * Math.PI, 0.85 * Math.PI, 14);
+  // Equal radii with centres exactly 2r apart, so the two arcs join smoothly at (0.5, 0.5).
+  const top = arc(0.5, 0.27, 0.23, -0.15 * Math.PI, -1.5 * Math.PI, 14);
+  const bottom = arc(0.5, 0.73, 0.23, -0.5 * Math.PI, 0.85 * Math.PI, 14);
   return top.concat(bottom.slice(1));
 }
 
