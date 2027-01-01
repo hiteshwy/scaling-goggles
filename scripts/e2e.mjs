@@ -119,6 +119,8 @@ await run(() => window.__rd.bus.emit('ui:quit', {}));
 await waitFor("window.__rd.game.sim === 'none'", 20000);
 
 // ---- tutorial: walk through the welcome step, then clear the fireball lesson with real aimed casts
+// The welcome step needs ~10 game seconds and dt is clamped to 0.1s per frame, so skip software rendering while it plays.
+await run(() => { window.__gfxRender = window.__rd.gfx.render; window.__rd.gfx.render = () => {}; });
 await run(() => window.__rd.bus.emit('ui:start', { mode: 'tutorial', options: {} }));
 await waitFor('window.__rd.game.mode && window.__rd.game.mode.step >= 1', 120000);
 check('tutorial reaches the fireball lesson', (await run(() => window.__rd.game.mode.step)) >= 1);
@@ -142,6 +144,8 @@ for (let tries = 0; tries < 30 && (await run(() => window.__rd.game.mode.step)) 
   else await sleep(500);
 }
 check('tutorial advances after the dummies fall', (await run(() => window.__rd.game.mode.step)) >= 2);
+await run(() => { window.__rd.gfx.render = window.__gfxRender; });
+await sleep(1500);
 await shot('tutorial');
 await run(() => window.__rd.bus.emit('ui:skipTutorial', {}));
 await waitFor("window.__rd.game.sim === 'none'", 30000);

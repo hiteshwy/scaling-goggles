@@ -180,12 +180,14 @@ if (!args.includes('--no-touch')) {
   }
   // tap: press and release Cast quickly, then draw with a finger; the cast fires after the last lift.
   async function castTap(strokes) {
-    const [cx, cy] = await center('.rd-cast');
-    await touch('touchStart', [tp(cx, cy, 9)]);
-    await sleep(80);
-    await touch('touchEnd', [tp(cx, cy, 9)]);
+    // Headless CDP round trips take >260 ms, which would read as a hold; dispatch the tap in one tick instead.
+    await page.evaluate(() => {
+      const b = document.querySelector(".rd-cast");
+      const r = b.getBoundingClientRect();
+      const t = new Touch({ identifier: 77, target: b, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 });
+      for (const type of ["touchstart", "touchend"]) b.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, changedTouches: [t], touches: type === "touchstart" ? [t] : [], targetTouches: [] }));
+    });
     await sleep(200);
-    if (process.env.DBG) console.log('drawing after tap', await page.evaluate(() => window.__rd.input.state.drawing));
     for (const s of strokes) { await drawStroke(s, 1); await sleep(120); }
   }
   // hold: keep Cast pressed while a second finger draws, then release Cast to cast.

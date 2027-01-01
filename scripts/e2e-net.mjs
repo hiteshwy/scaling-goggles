@@ -96,6 +96,8 @@ await sleep(5000);
 const before = await posOf(B, ids.a);
 if (!before) { for (const [n, pg] of [['A', A], ['B', B]]) console.log('  info', n, JSON.stringify(await pg.evaluate(() => ({ log: window.__log, sim: window.__rd.game.sim, mode: window.__rd.game.modeId, screen: window.__rd.ui.screen })))); }
 await A.keyboard.down('KeyW');
+await sleep(2000);
+console.log('  info A input', JSON.stringify(await A.evaluate(() => ({ s: window.__rd.input.state.mz, en: window.__rd.input.enabled, focus: document.hasFocus(), vis: document.visibilityState, fps: window.__rd.perf && window.__rd.perf.fps }))));
 await sleep(10000);
 await A.keyboard.up('KeyW');
 await sleep(1500);
