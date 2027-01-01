@@ -22,7 +22,7 @@ export function createEntityFx(ctx, shields) {
   function healFx(e, st, local, dt) {
     const s = ctx.style('heal');
     const T = ctx.T;
-    const rate = local ? 26 : 44;
+    const rate = local ? 12 : 44;
     const n = P.rate(st.heal, rate, dt);
     const cx = local ? camPos.x : e.pos.x, cz = local ? camPos.z : e.pos.z;
     const base = local ? e.pos.y : e.pos.y;
@@ -30,10 +30,10 @@ export function createEntityFx(ctx, shields) {
       const k = (i + Math.random()) % 3 | 0;
       const rise = ((T * 0.8 + Math.random() * 0.1 + k * 0.33) % 1);
       const h = rise * (local ? 1.3 : 2.1);
-      const r = (local ? 1.0 : 0.72) * (1 - rise * 0.35);
+      const r = (local ? 1.6 : 0.72) * (1 - rise * 0.2);
       const a = T * 3.4 + k * 2.094 + rise * 5;
-      P.emit(PR.glow, cx + Math.cos(a) * r, base + 0.1 + h, cz + Math.sin(a) * r, 0, 0.8, 0, 0.1, 1, s.a, s.c, local ? 0.6 : 0.75, 1);
-      if (Math.random() < 0.5) P.emit(PR.sparkle, cx + Math.cos(a) * r, base + 0.1 + h, cz + Math.sin(a) * r, 0, 0.6, 0, 0.2, 1, s.b, s.a, 0.9, 1);
+      P.emit(PR.glow, cx + Math.cos(a) * r, base + 0.1 + h, cz + Math.sin(a) * r, 0, 0.8, 0, 0.1, 1, s.a, s.c, local ? 0.16 : 0.75, 1);
+      if (Math.random() < 0.5) P.emit(PR.sparkle, cx + Math.cos(a) * r, base + 0.1 + h, cz + Math.sin(a) * r, 0, 0.6, 0, 0.2, 1, s.b, s.a, local ? 0.5 : 0.9, 1);
     }
     const ln = P.rate(st.healL, local ? 7 : 9, dt);
     for (let i = 0; i < ln; i++) {
@@ -138,7 +138,7 @@ export function createEntityFx(ctx, shields) {
     const s = ctx.style(e.spellId);
     if (!ctx.entityPos(e.casterId, ground)) return;
     const local = e.casterId === ctx.localId();
-    P.emit(PR.flash, ground.x, ground.y + 1, ground.z, 0, 0, 0, 0, 1, s.b, s.a, local ? 0.8 : 1.3, 1);
+    P.emit(PR.flash, ground.x, ground.y + 1, ground.z, 0, 0, 0, 0, 1, s.b, s.a, local ? 0.12 : 1.3, 1);
     if (!local) {
       stamps.sigil(ground.x, ground.y, ground.z, 1.7, 1.9, s.a, s.b, e.casterId);
       stamps.ring(ground.x, ground.y, ground.z, 2.2, 0.7, s.b, s.a, 0.3, 0);
@@ -148,7 +148,7 @@ export function createEntityFx(ctx, shields) {
       P.emit(PR.leaf, camPos.x, ground.y + 0.2, camPos.z, 0, 1, 0, 0.8, 10, s.a, s.c, 1, 1.4);
     }
     P.ring(PR.sparkle, ground.x, ground.y + 0.1, ground.z, 0.8, 16, 1.4, 1.6, s.b, s.a, 1);
-    ctx.light(s.a, 6, 7, ground.x, ground.y + 1.2, ground.z, 0.6);
+    ctx.light(s.a, local ? 1.8 : 6, 7, ground.x, ground.y + 1.2, ground.z, 0.6);
   });
 
   return {

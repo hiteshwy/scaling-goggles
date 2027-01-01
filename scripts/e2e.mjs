@@ -122,7 +122,9 @@ await waitFor("window.__rd.game.sim === 'none'", 20000);
 await run(() => window.__rd.bus.emit('ui:start', { mode: 'tutorial', options: {} }));
 await waitFor('window.__rd.game.mode && window.__rd.game.mode.step >= 1', 120000);
 check('tutorial reaches the fireball lesson', (await run(() => window.__rd.game.mode.step)) >= 1);
-for (let tries = 0; tries < 24 && (await run(() => window.__rd.game.mode.step)) < 2; tries++) {
+for (let tries = 0; tries < 30 && (await run(() => window.__rd.game.mode.step)) < 2; tries++) {
+  // Game time runs slower than wall time at ~3 fps (dt is clamped), so wait for the real cooldown and mana instead of sleeping.
+  await waitFor("(() => { const m = window.__rd.game.localEntity(); return !m || (m.cooldowns.fireball <= 0 && m.mana >= 14); })()", 60000);
   const aimed = await run(() => {
     const rd = window.__rd;
     const me = rd.game.localEntity();
