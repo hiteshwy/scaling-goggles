@@ -1,6 +1,5 @@
 // Two-browser multiplayer end-to-end test plus the no-server fallback. Usage: node scripts/e2e-net.mjs [--shots dir]
 import puppeteer from 'puppeteer-core';
-import http from 'node:http';
 import { mkdirSync } from 'node:fs';
 import { startServer } from '../server.js';
 import { createStaticServer } from './static.mjs';

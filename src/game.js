@@ -436,19 +436,56 @@ export function createGame(d) {
   sc.on('m:lastKill', () => slowmo(0.25, 1.6));
   sc.on('w:cast', (p) => { intensity = Math.min(1, intensity + (p.casterId === game.localId ? 0.1 : 0.06)); });
   sc.on('w:damage', (p) => {
+    const dot = p.kind === 'dot';
     if (p.targetId === game.localId) {
-      intensity = Math.min(1, intensity + 0.2);
-      chromaV = Math.min(1, chromaV + Math.min(0.6, p.amount / 50));
-      camCtl.addTrauma(Math.min(0.5, p.amount / 60));
-      bus.emit('fx:haptic', { ms: Math.min(60, 15 + p.amount) });
-    } else if (p.sourceId === game.localId) {
+      intensity = Math.min(1, intensity + (dot ? 0.02 : 0.2));
+      if (dot) {
+        camCtl.addTrauma(0.03);
+        return;
+      }
+      const a = p.amount;
+      chromaV = Math.min(1, chromaV + Math.min(0.6, a / 50));
+      camCtl.addTrauma(Math.min(0.5, a / 60));
+      if (a >= 8) bus.emit('fx:flash', { color: '#ff2a2a', alpha: Math.min(0.7, 0.2 + a / 70) });
+      bus.emit('fx:haptic', { ms: Math.min(60, 15 + a) });
+    } else if (p.sourceId === game.localId && !dot) {
       bus.emit('fx:haptic', { ms: 8 });
+      // Hit-stop: a few frames of slow motion on a heavy connect makes the impact land.
+      if (p.amount >= 25) slowmo(0.2, 0.08);
     }
+  });
+  sc.on('w:death', (p) => {
+    if (p.targetId === game.localId) {
+      const k = p.killerId && game.view ? game.view.entities.get(p.killerId) : null;
+      if (k) camCtl.lookAtKiller(k.pos.x, k.pos.z);
+      bus.emit('fx:haptic', { pattern: [60, 40, 120] });
+      bus.emit('fx:flash', { color: '#8a0f1c', alpha: 0.8 });
+      intensity = 0.15;
+    } else if (p.killerId === game.localId) {
+      camCtl.addTrauma(0.3);
+      camCtl.kickFov(0.25);
+      bus.emit('fx:haptic', { pattern: [25, 30, 25] });
+      intensity = Math.min(1, intensity + 0.3);
+      slowmo(0.35, 0.22);
+    }
+  });
+  sc.on('m:roundStart', () => {
+    camCtl.kickFov(0.3);
+    camCtl.addTrauma(0.2);
+    bus.emit('fx:haptic', { ms: 30 });
+  });
+  sc.on('m:matchEnd', (p) => {
+    const won = p.winnerId === game.localId || (p.winnerTeam && game.view && game.view.entities.get(game.localId) && game.view.entities.get(game.localId).team === p.winnerTeam);
+    intensity = won ? 1 : 0;
+    bus.emit('fx:flash', { color: won ? '#ffe9a8' : '#22113a', alpha: 0.7 });
+    bus.emit('fx:haptic', { pattern: won ? [40, 40, 40, 40, 120] : [200] });
   });
   sc.on('w:respawn', (p) => {
     if (p.id !== game.localId) return;
     needLook = true;
     camCtl.reset();
+    camCtl.kickFov(-0.3);
+    bus.emit('fx:flash', { color: '#cfe6ff', alpha: 0.7 });
     prev.ok = false;
   });
   sc.on('ui:start', (p) => { startMode(p.mode, p.options); });

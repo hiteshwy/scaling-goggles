@@ -205,8 +205,10 @@ if (!args.includes('--no-touch')) {
   for (let k = 0; k <= 10; k++) { V.push([333, 110 + 12 * k]); Hh.push([273 + 12 * k, 170]); }
   const dump = () => page.evaluate(() => ({ c: window.__casts, r: window.__res, drawing: window.__rd.input.state.drawing, strokes: window.__rd.gesture.strokeCount, ink: window.__rd.gesture.inkLength }));
 
-  await castTap([circle]);
-  check('touch: tap Cast + finger circle casts Fireball', await wait("window.__casts.includes('fireball')"), await dump());
+  // The draw mode auto-cancels after 2.5 s without ink; slow headless CDP round trips can exceed that, so retry.
+  let fire = false;
+  for (let attempt = 0; attempt < 3 && !fire; attempt++) { await castTap([circle]); fire = await wait("window.__casts.includes('fireball')"); }
+  check("touch: tap Cast + finger circle casts Fireball", fire, await dump());
   await page.screenshot({ path: '.shots/mobile-touch-fireball.png' });
   await sleep(2500);
   await page.evaluate(() => { window.__casts.length = 0; window.__res.length = 0; });

@@ -12,7 +12,7 @@ import { Server } from 'socket.io';
 import { TICK_DT, MAX_PLAYERS } from './src/shared/constants.js';
 import { Room, DEFAULT_ROOM_OPTIONS } from './src/net/room.js';
 import { RateLimiter, DEFAULT_RATES } from './src/net/ratelimit.js';
-import { parseCast, parseCode, parseFizzle, parseInput, sanitizeName } from './src/net/validate.js';
+import { parseCast, parseCode, parseFizzle, parseInput } from './src/net/validate.js';
 import { ROOM_ALPHABET, LIMITS } from './src/net/protocol.js';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));

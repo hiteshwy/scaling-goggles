@@ -106,6 +106,7 @@ export function createCameraController({ gfx, settings }) {
       if (rig && s.rigPush > 0.002) rig.group.position.z += s.rigPush;
     },
     get rigPush() { return s.rigPush; },
+    get deadAmount() { return s.dead; },
   };
   return ctl;
 }
