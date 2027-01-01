@@ -15,6 +15,10 @@ export function createStaticServer() {
   return http.createServer(async (req, res) => {
     try {
       let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+      if (p === '/healthz') {
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end('{"ok":true,"multiplayer":false}');
+        return;
+      }
       if (p === '/favicon.ico') { res.writeHead(204).end(); return; }
       if (p.endsWith('/')) p += 'index.html';
       const file = normalize(join(root, p));
