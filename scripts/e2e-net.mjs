@@ -84,10 +84,11 @@ const ids = await A.evaluate(() => ({ a: window.__rd.game.localId }));
 const idB = await B.evaluate(() => window.__rd.game.localId);
 check('distinct local ids', ids.a && idB && ids.a !== idB, { a: ids.a, b: idB });
 // Round countdown may freeze input server-side; wait until A's wizard responds to movement.
-const posOf = (page, id) => page.evaluate((i) => { const e = window.__rd.game.view.entities.get(i); return e ? { x: e.pos.x, z: e.pos.z } : null; }, id);
+const posOf = (page, id) => page.evaluate((i) => { const v = window.__rd.game.view; const e = v && v.entities.get(i); return e ? { x: e.pos.x, z: e.pos.z } : null; }, id);
 await waitFor(A, "window.__rd.ui.screen === 'none'");
 await sleep(5000);
 const before = await posOf(B, ids.a);
+if (!before) { for (const [n, pg] of [['A', A], ['B', B]]) console.log('  info', n, JSON.stringify(await pg.evaluate(() => ({ log: window.__log, sim: window.__rd.game.sim, mode: window.__rd.game.modeId, screen: window.__rd.ui.screen })))); }
 await A.keyboard.down('KeyW');
 await sleep(4000);
 await A.keyboard.up('KeyW');

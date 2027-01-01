@@ -7,7 +7,7 @@ import { createStaticServer } from './static.mjs';
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf('--' + n); return i >= 0 ? args[i + 1] : d; };
-const SIZES = opt('sizes', '667x375,640x360,568x320').split(',').map((s) => s.split('x').map(Number));
+const SIZES = opt('sizes', '667x375,640x360,568x320').split(',').filter((s) => /x/.test(s)).map((s) => s.split('x').map(Number));
 mkdirSync('.shots', { recursive: true });
 
 const server = createStaticServer();
@@ -98,7 +98,8 @@ async function openPage(w, h, touch = true) {
 const waitFor = (page, expr, ms = 90000) => page.waitForFunction(expr, { timeout: ms, polling: 250 }).then(() => true, () => false);
 
 async function layoutCheck(page, tag, mode) {
-  await sleep(900);
+  await sleep(500);
+  if (mode === 'screen') await page.waitForFunction("(() => { const s = document.querySelector('.screen.in'); return !s || Number(getComputedStyle(s).opacity) > 0.95; })()", { timeout: 15000, polling: 200 }).catch(() => {});
   const a = await page.evaluate(audit, mode);
   await page.screenshot({ path: '.shots/mobile-' + tag + '.png' });
   check(tag + ': no overlaps (' + a.count + ' boxes)', a.overlaps.length === 0, a.overlaps);
@@ -141,7 +142,7 @@ for (const [w, h] of SIZES) {
   await waitFor(page, "window.__rd.game.sim === 'offline'");
   await sleep(2500);
   const vis = await page.evaluate(() => {
-    const el = document.querySelector('.rotate');
+    const el = document.querySelector('.rotate-hint');
     if (!el) return { found: false };
     const cs = getComputedStyle(el); const r = el.getBoundingClientRect();
     return { found: true, display: cs.display, opacity: cs.opacity, w: r.width, h: r.height, text: el.textContent.trim().slice(0, 60) };
@@ -161,6 +162,8 @@ if (!args.includes('--no-touch')) {
   await page.evaluate(() => {
     window.__casts = [];
     window.__rd.bus.on('w:cast', (p) => window.__casts.push(p.spellId));
+    window.__res = [];
+    window.__rd.bus.on('gesture:result', (r) => window.__res.push({ ok: r.ok, rune: r.runeId || r.rune, score: r.score, strokes: r.strokes && r.strokes.length, reason: r.reason }));
   });
   const cdp = await page.createCDPSession();
   let id = 0;
@@ -210,7 +213,7 @@ if (!args.includes('--no-touch')) {
   for (let k = 0; k <= 10; k++) { V.push([333, 110 + 12 * k]); Hh.push([273 + 12 * k, 170]); }
   await page.evaluate(() => { window.__casts.length = 0; });
   await castMulti([V, Hh]);
-  check('touch: Cast + two-stroke plus casts Heal', await wait("window.__casts.includes('heal')"), await page.evaluate(() => window.__casts));
+  check('touch: Cast + two-stroke plus casts Heal', await wait("window.__casts.includes('heal')"), await page.evaluate(() => ({ c: window.__casts, r: window.__res })));
 
   // joystick moves the player
   const pos = () => page.evaluate(() => { const e = window.__rd.game.world.entities; for (const v of e.values()) if (v.id === window.__rd.game.myId || v.isLocal) return [v.x, v.z, v.pos && v.pos.x, v.pos && v.pos.z]; return null; });

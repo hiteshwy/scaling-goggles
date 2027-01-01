@@ -65,7 +65,11 @@ async function reset() {
   });
   await sleep(600);
 }
-const shot = (name) => page.screenshot({ path: `${out}/${name}.png` });
+const shot = async (name) => {
+  for (let i = 0; i < 3; i++) {
+    try { return await page.screenshot({ path: `${out}/${name}.png`, timeout: 120000 }); } catch (e) { console.log('retry shot', name, e.message); }
+  }
+};
 
 for (const id of list) {
   // local player casts at the foe (pitch slightly down so ground hits show)

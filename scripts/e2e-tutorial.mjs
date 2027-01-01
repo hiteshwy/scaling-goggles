@@ -32,7 +32,20 @@ function check(name, ok, detail) {
 const run = (fn, ...a) => page.evaluate(fn, ...a);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const waitFor = (expr, ms = 90000) => page.waitForFunction(expr, { timeout: ms, polling: 200 }).then(() => true, () => false);
-const shot = (name) => page.screenshot({ path: shotDir + '/tut-' + name + '.png' });
+// Software WebGL makes a frame cost seconds and the game clamps dt to 0.1s, so game time crawls. Rendering is switched
+// off between screenshots; game logic, input and the UI run unchanged.
+let renderOff = false;
+const setRender = (off) => run((o) => {
+  const g = window.__rd.gfx;
+  if (!window.__gfxRender) window.__gfxRender = g.render;
+  g.render = o ? () => {} : window.__gfxRender;
+}, off);
+async function shot(name) {
+  await setRender(false);
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+  await page.screenshot({ path: shotDir + '/tut-' + name + '.png' });
+  if (renderOff) await setRender(true);
+}
 const step = () => run(() => (window.__rd.game.mode ? window.__rd.game.mode.step : -1));
 
 async function drawWithMouse(strokes) {
@@ -93,6 +106,8 @@ const circlePlain = circleAbs(90);
 await page.goto(base + '/index.html', { waitUntil: 'load', timeout: 60000 });
 await page.waitForFunction('window.__runeDuelBooted === true', { timeout: 180000 });
 await sleep(1500);
+renderOff = true;
+await setRender(true);
 check('boot without console problems', consoleProblems.length === 0, consoleProblems);
 
 // ============================================================ the whole tutorial

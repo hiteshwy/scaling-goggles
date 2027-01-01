@@ -138,8 +138,8 @@ export function startServer(options = {}) {
   const io = new Server(httpServer, {
     cors: { origin: '*' },
     maxHttpBufferSize: 16 * 1024,
-    pingInterval: 4000,
-    pingTimeout: 5000,
+    pingInterval: 8000,
+    pingTimeout: 14000,
     transports: ['websocket', 'polling'],
     connectTimeout: 8000,
   });
