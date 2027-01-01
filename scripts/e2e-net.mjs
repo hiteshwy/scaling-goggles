@@ -92,14 +92,14 @@ check('distinct local ids', ids.a && idB && ids.a !== idB, { a: ids.a, b: idB })
 // Round countdown may freeze input server-side; wait until A's wizard responds to movement.
 const posOf = (page, id) => page.evaluate((i) => { const v = window.__rd.game.view; const e = v && v.entities.get(i); return e ? { x: e.pos.x, z: e.pos.z } : null; }, id);
 await waitFor(A, "window.__rd.ui.screen === 'none'");
-await sleep(5000);
+// Wait until B has a snapshot-driven replica of A (slow software GL delays the first snapshots).
+await waitFor(B, `(() => { const v = window.__rd.game.view; const e = v && v.entities.get('${ids.a}'); return !!e && (e.pos.x !== 0 || e.pos.z !== 0); })()`, 60000);
+await sleep(1500);
 const before = await posOf(B, ids.a);
-if (!before) { for (const [n, pg] of [['A', A], ['B', B]]) console.log('  info', n, JSON.stringify(await pg.evaluate(() => ({ log: window.__log, sim: window.__rd.game.sim, mode: window.__rd.game.modeId, screen: window.__rd.ui.screen })))); }
 await A.keyboard.down('KeyW');
-await sleep(2000);
-console.log('  info A input', JSON.stringify(await A.evaluate(() => ({ s: window.__rd.input.state.mz, en: window.__rd.input.enabled, focus: document.hasFocus(), vis: document.visibilityState, fps: window.__rd.perf && window.__rd.perf.fps }))));
-await sleep(10000);
+await waitFor(B, `(() => { const e = window.__rd.game.view.entities.get('${ids.a}'); return Math.hypot(e.pos.x - ${before.x}, e.pos.z - ${before.z}) > 0.5; })()`, 90000);
 await A.keyboard.up('KeyW');
+await sleep(1500);
 await sleep(1500);
 const afterB = await posOf(B, ids.a);
 const afterA = await posOf(A, ids.a);

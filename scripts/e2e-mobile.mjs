@@ -188,6 +188,7 @@ if (!args.includes('--no-touch')) {
       for (const type of ["touchstart", "touchend"]) b.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, changedTouches: [t], touches: type === "touchstart" ? [t] : [], targetTouches: [] }));
     });
     await sleep(200);
+    if (process.env.DBG) console.log("drawing after tap", await page.evaluate(() => [window.__rd.input.state.drawing, window.__rd.input.enabled]));
     for (const s of strokes) { await drawStroke(s, 1); await sleep(120); }
   }
   // hold: keep Cast pressed while a second finger draws, then release Cast to cast.
