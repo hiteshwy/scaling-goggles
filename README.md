@@ -157,6 +157,11 @@ and raises them again after a stable period. Switching tiers does not recompile 
 ```bash
 npm test                   # simulation, bots, recognizer, modes, networking, audio, adaptive quality (Node)
 node scripts/e2e.mjs       # boots the real game in headless Chrome against the real server
+node scripts/e2e-tutorial.mjs   # plays the whole tutorial and casts sloppy circle / plus / line strokes
+node scripts/e2e-net.mjs        # two browsers join one room by code; unreachable-server message
+node scripts/e2e-mobile.mjs     # phone viewports: overlap and clipping checks, touch casting
+node scripts/e2e-feel.mjs       # game-feel events fire in a scripted bot match
+node scripts/e2e-soak.mjs       # repeated 4-bot matches: listeners, pools and GPU resources stay flat
 node scripts/shot.mjs /index.html out.png --wait 9000   # screenshot + console errors for any page
 ```
 
