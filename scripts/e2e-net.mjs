@@ -64,7 +64,7 @@ const baseListeners = await A.evaluate(() => window.__rd.bus.listenerCount());
 // The menu emits 'connect' on open; the first action only starts the mode, so connect first like the real UI.
 await A.evaluate(() => { window.__rd.ui.showScreen('mpMenu'); window.__rd.bus.emit('ui:mp', { action: 'connect' }); });
 check('A connects', await waitFor(A, "window.__rd.game.modeId === 'mp' && window.__rd.ui.netStatus && window.__rd.ui.netStatus.state === 'connected'", 60000));
-await A.evaluate(() => window.__rd.bus.emit('ui:mp', { action: 'create', options: { mode: 'ffa' } }));
+await A.evaluate(() => window.__rd.bus.emit('ui:mp', { action: 'create', options: { mode: 'ffa', botFill: false } }));
 check('A reaches the lobby', await waitFor(A, "window.__lobby && window.__lobby.code && window.__rd.ui.screen === 'lobby'"));
 const code = await A.evaluate(() => window.__lobby.code);
 check('room code is 4 letters', /^[A-Z0-9]{4}$/.test(code), code);
@@ -98,7 +98,6 @@ await sleep(1500);
 const before = await posOf(B, ids.a);
 await A.keyboard.down('KeyW');
 await waitFor(B, `(() => { const e = window.__rd.game.view.entities.get('${ids.a}'); return Math.hypot(e.pos.x - ${before.x}, e.pos.z - ${before.z}) > 0.5; })()`, 90000);
-console.log('  info A input', JSON.stringify(await A.evaluate(() => ({ mz: window.__rd.input.state.mz, en: window.__rd.input.enabled, focus: document.hasFocus(), vis: document.visibilityState, screen: window.__rd.ui.screen, paused: window.__rd.game.paused, log: window.__log.slice(-6), me: (() => { const g = window.__rd.game; const e = g.view.entities.get(g.localId); return e && { frozen: e.frozen, alive: e.alive, hp: e.hp }; })(), t: performance.now() | 0 }))));
 await A.keyboard.up('KeyW');
 await sleep(1500);
 await sleep(1500);

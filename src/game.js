@@ -646,6 +646,22 @@ export function createGame(d) {
   Object.assign(game, {
     start: startMode, quit, restart, showMenu, toggleFullscreen, requestPause, attachNet, detachNet, run,
     localEntity,
+    /** Headless fast-forward for soak tests: offline sim + visuals + vfx without rendering. Returns simulated seconds. */
+    advance(seconds) {
+      if (game.sim !== 'offline') return 0;
+      const step = 2 * LOCAL_DT;
+      let t = 0;
+      while (t < seconds && game.sim === 'offline' && !paused && ui.screen === 'none') {
+        offlineTick(); offlineTick();
+        if (game.mode) game.mode.update(step);
+        clock += step;
+        game.world.localId = game.localId;
+        visuals.sync(game.view || EMPTY_VIEW, 1, step, clock, game.localId, gfx.quality);
+        vfx.update(step, clock);
+        t += step;
+      }
+      return t;
+    },
     get clock() { return clock; },
     get timeScale() { return timeScale; },
     dispose() {
