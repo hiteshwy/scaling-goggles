@@ -11,13 +11,19 @@ mkdirSync(shotDir, { recursive: true });
 
 const server = await startServer({ port: 0 });
 const base = 'http://127.0.0.1:' + server.port;
-const browser = await puppeteer.launch({
-  executablePath: process.env.CHROME || '/usr/local/bin/google-chrome',
-  headless: 'new',
-  args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
-    '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--window-size=960,540'],
-});
-
+// One browser per client: a second tab in the same browser is backgrounded and its render loop stops.
+const browsers = [];
+async function launch() {
+  const b = await puppeteer.launch({
+    executablePath: process.env.CHROME || '/usr/local/bin/google-chrome',
+    headless: 'new',
+    args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
+      '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--window-size=960,540',
+      '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'],
+  });
+  browsers.push(b);
+  return b;
+}
 let failed = 0;
 function check(name, ok, detail) {
   console.log((ok ? '  ok   ' : '  FAIL ') + name + (detail !== undefined ? '  ' + JSON.stringify(detail) : ''));
@@ -27,7 +33,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const problems = [];
 
 async function openPage(label, url) {
-  const page = await browser.newPage();
+  const page = await (await launch()).newPage();
   await page.setViewport({ width: 960, height: 540, deviceScaleFactor: 1 });
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') problems.push(label + ' ' + m.type() + ': ' + m.text()); });
   page.on('pageerror', (e) => problems.push(label + ' pageerror: ' + (e.stack || e.message)));
@@ -176,7 +182,7 @@ st.close();
 // Failed fetch noise from the deliberately unreachable server is expected on page C only.
 const real = problems.filter((p) => !(p.startsWith('C ') && /ERR_CONNECTION|Failed to load resource|socket\.io|WebSocket|404|websocket/i.test(p)));
 check('no console problems', real.length === 0, real.slice(0, 8));
-await browser.close();
+for (const b of browsers) await b.close();
 server.close && server.close();
 console.log(failed ? '\n' + failed + ' check(s) FAILED' : '\nAll net e2e checks passed');
 process.exit(failed ? 1 : 0);

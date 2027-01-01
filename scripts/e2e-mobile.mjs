@@ -185,6 +185,7 @@ if (!args.includes('--no-touch')) {
     await sleep(80);
     await touch('touchEnd', [tp(cx, cy, 9)]);
     await sleep(200);
+    if (process.env.DBG) console.log('drawing after tap', await page.evaluate(() => window.__rd.input.state.drawing));
     for (const s of strokes) { await drawStroke(s, 1); await sleep(120); }
   }
   // hold: keep Cast pressed while a second finger draws, then release Cast to cast.

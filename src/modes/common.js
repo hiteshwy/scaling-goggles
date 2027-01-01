@@ -99,8 +99,9 @@ export function clearShot(world, shooter, target, out) {
   return r.entityId === target.id;
 }
 
+const LESSON_SHAPES = { circle: 'circle', plus: 'plus (+)', line: 'straight line' };
 export function runeName(runeId) {
-  return RUNES[runeId] ? RUNES[runeId].name : runeId;
+  return LESSON_SHAPES[runeId] || (RUNES[runeId] ? RUNES[runeId].name : runeId);
 }
 
 /**
