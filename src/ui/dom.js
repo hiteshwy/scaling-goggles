@@ -274,7 +274,12 @@ export function framedPanel(cls, title, onClose) {
   const body = h('div', 'p-body scroll');
   const foot = h('div', 'p-foot');
   el.appendChild(head);
+  const more = h('div', 'p-more', { 'aria-hidden': 'true' });
   el.appendChild(body);
+  el.appendChild(more);
   el.appendChild(foot);
+  const check = () => { more.classList.toggle('on', body.scrollTop + body.clientHeight < body.scrollHeight - 4); };
+  body.addEventListener('scroll', check, { passive: true });
+  if (typeof ResizeObserver === 'function') new ResizeObserver(check).observe(body);
   return { el, body, foot, head };
 }

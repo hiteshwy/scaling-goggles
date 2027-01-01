@@ -87,7 +87,8 @@ function audit(mode) {
 async function openPage(w, h, touch = true) {
   const page = await browser.newPage();
   await page.setViewport({ width: w, height: h, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch, isLandscape: w > h });
-  page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') problems.push(m.type() + ': ' + m.text()); });
+  // The static test server has no socket.io; the browser logs that 404 without a URL. Other 404s are caught by the response hook below.
+  page.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !/Failed to load resource.*404/.test(m.text())) problems.push(m.type() + ': ' + m.text()); });
   page.on('response', (r) => { if (r.status() >= 400 && !/favicon|socket\.io/.test(r.url())) problems.push('HTTP ' + r.status() + ' ' + r.url()); });
   page.on('pageerror', (e) => problems.push('pageerror: ' + (e.stack || e.message)));
   await page.goto(base + '/index.html', { waitUntil: 'load', timeout: 60000 });

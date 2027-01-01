@@ -623,3 +623,32 @@
   .ui .range { height: 34px; }
 }
 .ui .guide .g-rune:empty { display: none; }
+
+/* ------------------------------------------------------------------ critic loop 2 */
+/* scroll cue: a fade and chevron shown while content is hidden below */
+.ui .p-more { position: relative; height: 0; flex: none; pointer-events: none; opacity: 0; transition: opacity .25s; z-index: 2; }
+.ui .p-more.on { opacity: 1; }
+.ui .p-more::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2.4em; background: linear-gradient(rgba(226, 192, 126, 0), rgba(214, 176, 108, .97)); }
+.ui .p-more::after { content: "\25BE  scroll"; position: absolute; left: 0; right: 0; bottom: .25em; text-align: center; font: 800 .72em/1 var(--serif); letter-spacing: .2em; text-transform: uppercase; color: #4a2e72; animation: gemPulse 1.6s ease-in-out infinite; }
+.ui .p-body::-webkit-scrollbar { width: 6px; }
+.ui .p-body::-webkit-scrollbar-thumb { background: var(--gold-d); border-radius: 3px; }
+
+/* bot setup: selectable cards */
+.ui .dcard { position: relative; align-items: center; text-align: center; background: linear-gradient(180deg, rgba(255, 246, 218, .75), rgba(214, 178, 110, .55)); box-shadow: inset 0 .1em 0 rgba(255, 255, 255, .6), 0 .15em .3em rgba(60, 36, 8, .25); }
+.ui .dcard:hover { border-color: var(--gold); }
+.ui .dcard .dc-n { letter-spacing: .08em; text-transform: uppercase; font-size: 1.05em; }
+.ui .dcard.on { transform: translateY(-.15em); outline: .12em solid var(--gold); outline-offset: .12em; }
+.ui .dcard.on::after { content: "\2713"; position: absolute; top: -.55em; right: -.45em; width: 1.5em; height: 1.5em; display: grid; place-items: center; border-radius: 50%; background: var(--gold); color: #3a2208; font: 900 .8em/1 var(--serif); box-shadow: 0 0 .6em rgba(255, 207, 92, .8); }
+
+/* multiplayer join row */
+.ui .join-row { display: grid; grid-template-columns: 1fr auto; gap: .4em .6em; align-items: center; padding: .5em 0; border-top: .08em dashed rgba(160, 112, 30, .6); margin-top: .5em; }
+.ui .join-row .row-l { grid-column: 1 / -1; }
+.ui .join-row .txt.code { width: 100%; }
+
+/* HUD legibility on compact screens */
+.ui.compact .score-row { padding: .25em .9em; gap: .7em; }
+.ui.compact .score-t { font-size: 1.25em; }
+.ui.compact .pip { width: 1.1em; height: 1.1em; }
+.ui.compact .timer { font-size: 1.6em; padding: .05em .8em; background: rgba(16, 10, 46, .6); }
+.ui.compact .slot-t { font-size: max(13px, calc(var(--slot) * .42)); font-weight: 900; text-shadow: 0 0 .2em #000, 0 0 .4em #000, 0 .08em .2em #000; }
+.ui.compact .kf { font-size: 1.05em; }
