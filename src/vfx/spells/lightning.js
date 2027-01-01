@@ -78,12 +78,17 @@ export function createLightning(ctx) {
         if (this.main[i]) this.main[i].alpha = (i === 0 ? 1 : 0.8) * Math.min(1, f * 1.4 + 0.15);
         for (let j = 0; j < 2; j++) if (this.br[j][i]) this.br[j][i].alpha = (i === 0 ? 0.9 : 0.6) * f;
       }
-      if (this.light) this.light.intensity = 26 * f;
+      if (this.light) this.light.intensity = 12 * f;
       return true;
     },
   }), 4);
 
   function strike(sid, fx, fy, fz, tx, ty, tz, casterLocal) {
+    if (casterLocal) {
+      const l = Math.sqrt((tx - fx) * (tx - fx) + (ty - fy) * (ty - fy) + (tz - fz) * (tz - fz)) || 1;
+      const k = Math.min(0.5, 2.2 / l);
+      fx += (tx - fx) * k; fy += (ty - fy) * k - 0.25 * k; fz += (tz - fz) * k;
+    }
     const s = ctx.style(sid);
     const it = pool.acquire();
     it.age = 0; it.nextFlick = 0; it.flick = 0;
@@ -94,7 +99,7 @@ export function createLightning(ctx) {
     glow2.r = s.c.r * 2.4; glow2.g = s.c.g * 2.4; glow2.b = s.c.b * 2.4;
     for (let i = 0; i < 2; i++) {
       const t = trails.acquire(true);
-      if (t) { trails.style(t, i === 0 ? core : glow, i === 0 ? core : glow2, i === 0 ? 0.07 : 0.32, 1, 1, i === 0 ? 0.15 : 0.7, 0); }
+      if (t) { trails.style(t, i === 0 ? core : glow, i === 0 ? core : glow2, (i === 0 ? 0.07 : 0.32) * (casterLocal ? 0.35 : 1), 1, 1, i === 0 ? 0.15 : 0.7, 0); }
       it.main[i] = t;
     }
     for (let b = 0; b < 2; b++) {
@@ -113,11 +118,11 @@ export function createLightning(ctx) {
     it.light = ctx.light(s.a, 12, 24, (fx + tx) * 0.5, (fy + ty) * 0.5 + 1, (fz + tz) * 0.5, 0);
     it.regen();
     // impact + atmosphere
-    P.emit(PR.flash, tx, ty, tz, 0, 0, 0, 0, 1, core, s.a, 1.6, 1);
+    P.emit(PR.flash, tx, ty, tz, 0, 0, 0, 0, 1, core, s.a, 1.6 * Math.min(1, 0.3 + it.len / 9), 1);
     P.emit(PR.spark, tx, ty, tz, 0, 0.4, 0, 1.4, 28, core, s.a, 1.1, 1.4);
     P.emit(PR.star, tx, ty, tz, 0, 0.4, 0, 1.4, 6, s.b, s.a, 1, 0.8);
     P.emit(PR.flash, fx, fy, fz, 0, 0, 0, 0, 1, core, s.a, 1.2, 1);
-    P.emit(PR.flash, tx, ty + 4, tz, 0, 0, 0, 0, 1, s.a, s.c, 5, 1);
+    P.emit(PR.flash, tx, ty + 4, tz, 0, 0, 0, 0, 1, s.a, s.c, 5 * Math.min(1, 0.3 + it.len / 9), 1);
     for (let k = 0; k < 8; k++) {
       const q = Math.floor(Math.random() * MAIN_PTS) * 3;
       P.emit(PR.sparkle, mainPts[q], mainPts[q + 1], mainPts[q + 2], 0, 0, 0, 0, 1, core, s.a, 1.2, 1.5);
